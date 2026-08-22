@@ -27,7 +27,9 @@ public class BudgetApplication {
         return new WebMvcConfigurer() {
             @Override
             public void addCorsMappings(CorsRegistry registry) {
-                List<String> allowedOrigins = new ArrayList<>(List.of(
+                List<String> origins = new ArrayList<>(List.of(
+                    "https://full-budget-web.onrender.com",
+                    "https://*.onrender.com",
                     "http://localhost:3000",
                     "http://localhost:5173",
                     "http://localhost:5174",
@@ -37,11 +39,11 @@ public class BudgetApplication {
                 ));
                 String frontendUrl = System.getenv("FRONTEND_URL");
                 if (frontendUrl != null && !frontendUrl.isBlank()) {
-                    allowedOrigins.add(frontendUrl.trim());
+                    origins.add(frontendUrl.trim());
                 }
 
                 registry.addMapping("/**")
-                    .allowedOrigins(allowedOrigins.toArray(String[]::new))
+                    .allowedOriginPatterns(origins.toArray(String[]::new))
                     .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
                     .allowedHeaders("*")
                     .allowCredentials(true)
