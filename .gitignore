@@ -1,0 +1,7 @@
+.DS_Store
+*.log
+budget/target/
+steve-budget-app/node_modules/
+steve-budget-app/dist/
+.idea/
+.vscode/

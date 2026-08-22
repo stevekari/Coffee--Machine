@@ -15,13 +15,8 @@ import java.util.stream.Collectors;
 
 /**
  * TransactionService
- * 
- * PROBLEM: Your controller calls methods like getDailyTransactions() with NO parameters
- * But your service methods REQUIRE userId parameter
- * 
- * SOLUTION: We need two versions of each method:
- *   1. With userId (for authenticated user-specific queries)
- *   2. Without userId (for admin/old code that doesn't pass userId)
+ *
+ * Handles all transaction-related business logic
  */
 @Service
 public class TransactionService {
@@ -37,16 +32,19 @@ public class TransactionService {
     }
 
     // ════════════════════════════════════════════════════════════════════════════
-    // VERSION 1: Methods WITH userId (for multi-user support)
+    // USER-SCOPED METHODS
     // ════════════════════════════════════════════════════════════════════════════
 
     /**
      * Add a new transaction for a user
-     * React sends: { userId, name, amount, dateTime, type, category }
      */
     public TransactionDTO addTransaction(TransactionDTO dto) {
+        if (dto.getUserId() == null) {
+            throw new RuntimeException("Transaction must include a valid userId");
+        }
+
         User user = userRepository.findById(dto.getUserId())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new RuntimeException("User not found with ID: " + dto.getUserId()));
 
         Transaction entity = new Transaction(
                 user,
@@ -54,10 +52,41 @@ public class TransactionService {
                 dto.getAmount(),
                 dto.getDateTime() != null ? dto.getDateTime() : LocalDateTime.now(),
                 dto.getType() != null ? dto.getType() : Transaction.TransactionType.EXPENSE,
-                dto.getCategory());
+                dto.getCategory(),
+                dto.getDescription());
 
         Transaction saved = transactionRepository.save(entity);
         return toDTO(saved);
+    }
+
+    /**
+     * Update an existing transaction
+     */
+    public TransactionDTO updateTransaction(Long id, TransactionDTO dto) {
+        Transaction transaction = transactionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Transaction not found with ID: " + id));
+
+        if (dto.getName() != null && !dto.getName().isBlank()) {
+            transaction.setName(dto.getName());
+        }
+        if (dto.getAmount() != null) {
+            transaction.setAmount(dto.getAmount());
+        }
+        if (dto.getDateTime() != null) {
+            transaction.setDateTime(dto.getDateTime());
+        }
+        if (dto.getType() != null) {
+            transaction.setType(dto.getType());
+        }
+        if (dto.getCategory() != null) {
+            transaction.setCategory(dto.getCategory());
+        }
+        if (dto.getDescription() != null) {
+            transaction.setDescription(dto.getDescription());
+        }
+
+        Transaction updated = transactionRepository.save(transaction);
+        return toDTO(updated);
     }
 
     /**
@@ -65,11 +94,10 @@ public class TransactionService {
      */
     public List<TransactionDTO> getUserTransactions(Long userId) {
         userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
 
-        return transactionRepository.findAll()
+        return transactionRepository.findByUser_IdOrderByDateTimeDesc(userId)
                 .stream()
-                .filter(t -> t.getUser().getId().equals(userId))
                 .map(this::toDTO)
                 .collect(Collectors.toList());
     }
@@ -79,14 +107,13 @@ public class TransactionService {
      */
     public List<TransactionDTO> getDailyTransactions(Long userId) {
         userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
 
         LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
         LocalDateTime endOfDay = startOfDay.plusDays(1);
 
-        return transactionRepository.findByDateTimeBetweenOrderByDateTimeDesc(startOfDay, endOfDay)
+        return transactionRepository.findByUser_IdAndDateTimeBetweenOrderByDateTimeDesc(userId, startOfDay, endOfDay)
                 .stream()
-                .filter(t -> t.getUser().getId().equals(userId))
                 .map(this::toDTO)
                 .collect(Collectors.toList());
     }
@@ -96,14 +123,13 @@ public class TransactionService {
      */
     public List<TransactionDTO> getWeeklyTransactions(Long userId) {
         userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
 
         LocalDateTime start = LocalDateTime.now().minusDays(7);
         LocalDateTime end = LocalDateTime.now();
 
-        return transactionRepository.findByDateTimeBetweenOrderByDateTimeDesc(start, end)
+        return transactionRepository.findByUser_IdAndDateTimeBetweenOrderByDateTimeDesc(userId, start, end)
                 .stream()
-                .filter(t -> t.getUser().getId().equals(userId))
                 .map(this::toDTO)
                 .collect(Collectors.toList());
     }
@@ -113,27 +139,21 @@ public class TransactionService {
      */
     public List<TransactionDTO> getMonthlyTransactions(Long userId) {
         userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
 
         LocalDateTime start = LocalDate.now().withDayOfMonth(1).atStartOfDay();
         LocalDateTime end = LocalDateTime.now();
 
-        return transactionRepository.findByDateTimeBetweenOrderByDateTimeDesc(start, end)
+        return transactionRepository.findByUser_IdAndDateTimeBetweenOrderByDateTimeDesc(userId, start, end)
                 .stream()
-                .filter(t -> t.getUser().getId().equals(userId))
                 .map(this::toDTO)
                 .collect(Collectors.toList());
     }
 
     // ════════════════════════════════════════════════════════════════════════════
-    // VERSION 2: Methods WITHOUT userId (backward compatibility for your controller)
-    // These get ALL transactions (no user filter)
+    // GLOBAL / BACKWARD-COMPATIBLE METHODS
     // ════════════════════════════════════════════════════════════════════════════
 
-    /**
-     * Get ALL transactions (no user filter)
-     * Used by controller that doesn't pass userId
-     */
     public List<TransactionDTO> getAllTransactions() {
         return transactionRepository.findAll()
                 .stream()
@@ -141,9 +161,6 @@ public class TransactionService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Get today's ALL transactions (no user filter)
-     */
     public List<TransactionDTO> getDailyTransactionsAll() {
         LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
         LocalDateTime endOfDay = startOfDay.plusDays(1);
@@ -154,9 +171,6 @@ public class TransactionService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Get last 7 days ALL transactions (no user filter)
-     */
     public List<TransactionDTO> getWeeklyTransactionsAll() {
         LocalDateTime start = LocalDateTime.now().minusDays(7);
         LocalDateTime end = LocalDateTime.now();
@@ -167,9 +181,6 @@ public class TransactionService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Get this month's ALL transactions (no user filter)
-     */
     public List<TransactionDTO> getMonthlyTransactionsAll() {
         LocalDateTime start = LocalDate.now().withDayOfMonth(1).atStartOfDay();
         LocalDateTime end = LocalDateTime.now();
@@ -184,9 +195,6 @@ public class TransactionService {
     // DELETE
     // ════════════════════════════════════════════════════════════════════════════
 
-    /**
-     * Delete a transaction by ID
-     */
     public void deleteTransaction(Long id) {
         transactionRepository.deleteById(id);
     }
@@ -195,9 +203,6 @@ public class TransactionService {
     // HELPER: Convert Entity → DTO
     // ════════════════════════════════════════════════════════════════════════════
 
-    /**
-     * Convert Transaction entity to TransactionDTO
-     */
     private TransactionDTO toDTO(Transaction t) {
         TransactionDTO dto = new TransactionDTO(
                 t.getId(),
@@ -205,8 +210,11 @@ public class TransactionService {
                 t.getAmount(),
                 t.getDateTime(),
                 t.getType(),
-                t.getCategory());
-        dto.setUserId(t.getUser().getId());
+                t.getCategory(),
+                t.getDescription());
+        if (t.getUser() != null) {
+            dto.setUserId(t.getUser().getId());
+        }
         return dto;
     }
-}
+}

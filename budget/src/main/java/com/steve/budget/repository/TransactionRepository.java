@@ -10,20 +10,24 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
 
+    List<Transaction> findByUser_IdOrderByDateTimeDesc(Long userId);
 
-    List<Transaction> findByDateTimeBetweenOrderByDateTimeDesc(
-            @Param("start") LocalDateTime start,
-            @Param("end")   LocalDateTime end
+    List<Transaction> findByUser_IdAndDateTimeBetweenOrderByDateTimeDesc(
+            Long userId,
+            LocalDateTime start,
+            LocalDateTime end
     );
 
+    List<Transaction> findByDateTimeBetweenOrderByDateTimeDesc(
+            LocalDateTime start,
+            LocalDateTime end
+    );
 
     @Query("SELECT t FROM Transaction t WHERE t.dateTime >= :start ORDER BY t.dateTime DESC")
     List<Transaction> findRecentTransactions(@Param("start") LocalDateTime start);
-
 
     @Query("SELECT COALESCE(SUM(t.amount), 0) " +
             "FROM Transaction t " +
@@ -33,4 +37,15 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("start") LocalDateTime start,
             @Param("end")   LocalDateTime end
     );
-}
+
+    @Query("SELECT COALESCE(SUM(t.amount), 0) " +
+            "FROM Transaction t " +
+            "WHERE t.user.id = :userId " +
+            "AND t.type = 'EXPENSE' " +
+            "AND t.dateTime BETWEEN :start AND :end")
+    BigDecimal sumExpensesForUserBetween(
+            @Param("userId") Long userId,
+            @Param("start") LocalDateTime start,
+            @Param("end")   LocalDateTime end
+    );
+}

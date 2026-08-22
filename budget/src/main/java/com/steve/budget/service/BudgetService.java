@@ -41,84 +41,38 @@ public class BudgetService {
 	 * Create a new budget for a user.
 	 */
 	public Budget createBudget(Budget budget) {
-		System.out.println("   📝 createBudget called");
-		System.out.println("   Budget: " + budget);
-		System.out.println("   Budget.user: " + budget.getUser());
-
-		// Validate budget has a user with valid ID
-		if (budget.getUser() == null) {
-			throw new RuntimeException("Budget must have a user. User object is null.");
-		}
-
-		if (budget.getUser().getId() == null) {
-			throw new RuntimeException("Budget must have a valid user ID. User ID is null.");
-		}
-
-		Long userId = budget.getUser().getId();
-		System.out.println("   🔍 Looking up user with ID: " + userId);
-
-		// Get the User from database
+		Long userId = extractUserId(budget);
 		User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException(
-				"User not found with ID: " + userId + ". Make sure you are logged in with a valid user account."));
+				"User not found with ID: " + userId));
 
-		System.out.println("   ✅ Found user: " + user.getUsername());
-
-		// Link the budget to the user
 		budget.setUser(user);
+		applyBudgetDefaults(budget);
 		budget.setCreatedAt(LocalDateTime.now());
 
-		Budget saved = budgetRepository.save(budget);
-		System.out.println("   ✅ Budget saved with ID: " + saved.getId());
-
-		return saved;
+		return budgetRepository.save(budget);
 	}
 
 	/**
-	 * Create or update a budget. If user already has a budget, update it. Otherwise
-	 * create new one.
+	 * Create or update a budget. If user already has a budget, update it. Otherwise create new one.
 	 */
 	public Budget createOrUpdateBudget(Budget budget) {
-		System.out.println("   📝 createOrUpdateBudget called");
-		System.out.println("   Budget object: " + budget);
-		System.out.println("   Budget.user: " + budget.getUser());
-
-		if (budget.getUser() == null) {
-			throw new RuntimeException("Budget must have a user. User object is null.");
-		}
-
-		if (budget.getUser().getId() == null) {
-			throw new RuntimeException("Budget must have a valid user ID. User ID is null.");
-		}
-
-		Long userId = budget.getUser().getId();
-		System.out.println("   🔍 Looking up user with ID: " + userId);
-
-		// Get the User from database
+		Long userId = extractUserId(budget);
 		User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException(
-				"User not found with ID: " + userId + ". Make sure you are logged in with a valid user account."));
+				"User not found with ID: " + userId));
 
-		System.out.println("   ✅ Found user: " + user.getUsername());
+		applyBudgetDefaults(budget);
 
-		// Check if user already has a budget
 		return budgetRepository.findFirstByUserOrderByCreatedAtDesc(user).map(existingBudget -> {
-			System.out.println("   📝 Updating existing budget ID: " + existingBudget.getId());
-			// Update existing budget
 			existingBudget.setName(budget.getName());
 			existingBudget.setTotalBudget(budget.getTotalBudget());
 			existingBudget.setDailyLimit(budget.getDailyLimit());
 			existingBudget.setMonthlyLimit(budget.getMonthlyLimit());
 			existingBudget.setUpdatedAt(LocalDateTime.now());
-			Budget updated = budgetRepository.save(existingBudget);
-			System.out.println("   ✅ Budget updated");
-			return updated;
+			return budgetRepository.save(existingBudget);
 		}).orElseGet(() -> {
-			System.out.println("   📝 Creating new budget");
-			// Create new budget
 			budget.setUser(user);
 			budget.setCreatedAt(LocalDateTime.now());
-			Budget created = budgetRepository.save(budget);
-			System.out.println("   ✅ New budget created with ID: " + created.getId());
-			return created;
+			return budgetRepository.save(budget);
 		});
 	}
 
@@ -150,14 +104,15 @@ public class BudgetService {
 		Budget budget = budgetRepository.findById(budgetId)
 				.orElseThrow(() -> new RuntimeException("Budget not found with ID: " + budgetId));
 
+		Long userId = budget.getUser().getId();
 		LocalDateTime dayStart = LocalDate.now().atStartOfDay();
 		LocalDateTime monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
 		LocalDateTime now = LocalDateTime.now();
 		LocalDateTime allTimeStart = LocalDateTime.of(2000, 1, 1, 0, 0);
 
-		BigDecimal dailySpent = transactionRepository.sumExpensesBetween(dayStart, now);
-		BigDecimal monthlySpent = transactionRepository.sumExpensesBetween(monthStart, now);
-		BigDecimal totalSpent = transactionRepository.sumExpensesBetween(allTimeStart, now);
+		BigDecimal dailySpent = transactionRepository.sumExpensesForUserBetween(userId, dayStart, now);
+		BigDecimal monthlySpent = transactionRepository.sumExpensesForUserBetween(userId, monthStart, now);
+		BigDecimal totalSpent = transactionRepository.sumExpensesForUserBetween(userId, allTimeStart, now);
 
 		BigDecimal remaining = budget.getTotalBudget().subtract(totalSpent);
 		if (remaining.compareTo(BigDecimal.ZERO) < 0) {
@@ -194,12 +149,24 @@ public class BudgetService {
 		Budget budget = budgetRepository.findById(budgetId)
 				.orElseThrow(() -> new RuntimeException("Budget not found with ID: " + budgetId));
 
-		budget.setName(updatedBudget.getName());
-		budget.setTotalBudget(updatedBudget.getTotalBudget());
-		budget.setDailyLimit(updatedBudget.getDailyLimit());
-		budget.setMonthlyLimit(updatedBudget.getMonthlyLimit());
-		budget.setUpdatedAt(LocalDateTime.now());
+		if (updatedBudget.getName() != null && !updatedBudget.getName().isBlank()) {
+			budget.setName(updatedBudget.getName());
+		}
+		if (updatedBudget.getTotalBudget() != null) {
+			budget.setTotalBudget(updatedBudget.getTotalBudget());
+		}
+		if (updatedBudget.getDailyLimit() != null) {
+			budget.setDailyLimit(updatedBudget.getDailyLimit());
+		} else if (budget.getTotalBudget() != null && budget.getTotalBudget().compareTo(BigDecimal.ZERO) > 0) {
+			budget.setDailyLimit(budget.getTotalBudget().divide(BigDecimal.valueOf(30), 2, RoundingMode.HALF_UP));
+		}
+		if (updatedBudget.getMonthlyLimit() != null) {
+			budget.setMonthlyLimit(updatedBudget.getMonthlyLimit());
+		} else if (budget.getTotalBudget() != null) {
+			budget.setMonthlyLimit(budget.getTotalBudget());
+		}
 
+		budget.setUpdatedAt(LocalDateTime.now());
 		return budgetRepository.save(budget);
 	}
 
@@ -213,4 +180,35 @@ public class BudgetService {
 				.orElseThrow(() -> new RuntimeException("Budget not found with ID: " + budgetId));
 		budgetRepository.deleteById(budgetId);
 	}
-}
+
+	// ── HELPERS ─────────────────────────────────────────────────────────
+
+	private Long extractUserId(Budget budget) {
+		if (budget.getUser() != null && budget.getUser().getId() != null) {
+			return budget.getUser().getId();
+		}
+		if (budget.getUserId() != null) {
+			return budget.getUserId();
+		}
+		throw new RuntimeException("Budget must have a valid user ID.");
+	}
+
+	private void applyBudgetDefaults(Budget budget) {
+		if (budget.getName() == null || budget.getName().isBlank()) {
+			budget.setName("Monthly Budget");
+		}
+		if (budget.getTotalBudget() == null) {
+			budget.setTotalBudget(BigDecimal.ZERO);
+		}
+		if (budget.getDailyLimit() == null || budget.getDailyLimit().compareTo(BigDecimal.ZERO) <= 0) {
+			if (budget.getTotalBudget().compareTo(BigDecimal.ZERO) > 0) {
+				budget.setDailyLimit(budget.getTotalBudget().divide(BigDecimal.valueOf(30), 2, RoundingMode.HALF_UP));
+			} else {
+				budget.setDailyLimit(BigDecimal.valueOf(50));
+			}
+		}
+		if (budget.getMonthlyLimit() == null || budget.getMonthlyLimit().compareTo(BigDecimal.ZERO) <= 0) {
+			budget.setMonthlyLimit(budget.getTotalBudget());
+		}
+	}
+}

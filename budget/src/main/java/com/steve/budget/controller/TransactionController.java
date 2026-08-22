@@ -26,7 +26,6 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/transactions")
-@CrossOrigin(origins = "http://localhost:5173")
 public class TransactionController {
 
     private final TransactionService transactionService;
@@ -89,6 +88,26 @@ public class TransactionController {
     @GetMapping("/monthly")
     public ResponseEntity<List<TransactionDTO>> getMonthlyTransactions() {
         return ResponseEntity.ok(transactionService.getMonthlyTransactionsAll());
+    }
+
+    /**
+     * PUT /api/transactions/{id}
+     * Update an existing transaction
+     */
+    @PutMapping("/{id}")
+    public ResponseEntity<TransactionDTO> updateTransaction(@PathVariable Long id, @RequestBody TransactionDTO dto) {
+        TransactionDTO updated = transactionService.updateTransaction(id, dto);
+        return ResponseEntity.ok(updated);
+    }
+
+    /**
+     * PATCH /api/transactions/{id}
+     * Partially update an existing transaction
+     */
+    @PatchMapping("/{id}")
+    public ResponseEntity<TransactionDTO> patchTransaction(@PathVariable Long id, @RequestBody TransactionDTO dto) {
+        TransactionDTO updated = transactionService.updateTransaction(id, dto);
+        return ResponseEntity.ok(updated);
     }
 
     /**

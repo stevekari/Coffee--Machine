@@ -26,7 +26,6 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/budget")
-@CrossOrigin(origins = "http://localhost:5173")
 public class BudgetController {
 
     private final BudgetService budgetService;

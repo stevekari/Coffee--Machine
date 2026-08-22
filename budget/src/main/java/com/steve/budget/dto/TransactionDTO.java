@@ -1,29 +1,19 @@
 package com.steve.budget.dto;
 
 import com.steve.budget.model.Transaction.TransactionType;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-
-import com.steve.budget.model.User;
 
 public class TransactionDTO {
 
     private Long id;
-
     private Long userId;
-
     private String name;
-
     private BigDecimal amount;
-
     private LocalDateTime dateTime;
-
     private TransactionType type;
-
     private String category;
-
-    private User user;
+    private String description;
 
     public TransactionDTO() {
     }
@@ -40,6 +30,22 @@ public class TransactionDTO {
         this.dateTime = dateTime;
         this.type = type;
         this.category = category;
+    }
+
+    public TransactionDTO(Long id,
+            String name,
+            BigDecimal amount,
+            LocalDateTime dateTime,
+            TransactionType type,
+            String category,
+            String description) {
+        this.id = id;
+        this.name = name;
+        this.amount = amount;
+        this.dateTime = dateTime;
+        this.type = type;
+        this.category = category;
+        this.description = description;
     }
 
     public Long getId() {
@@ -97,4 +103,12 @@ public class TransactionDTO {
     public void setCategory(String category) {
         this.category = category;
     }
-}
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+}

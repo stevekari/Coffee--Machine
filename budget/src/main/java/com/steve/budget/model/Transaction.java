@@ -1,14 +1,12 @@
 package com.steve.budget.model;
 
-import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
  * Transaction Entity — Linked to a User
- * 
- * IMPORTANT: JPA requires a no-argument constructor for all entities.
  */
 @Entity
 @Table(name = "transactions")
@@ -18,11 +16,7 @@ public class Transaction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /**
-     * Many-to-One relationship: many Transactions → one User
-     * @JsonIgnore prevents circular reference serialization
-     */
-    @ManyToOne(optional = false)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     @JsonIgnore
     private User user;
@@ -43,6 +37,9 @@ public class Transaction {
     @Column
     private String category;
 
+    @Column(length = 500)
+    private String description;
+
     public enum TransactionType {
         EXPENSE,
         INCOME
@@ -52,23 +49,28 @@ public class Transaction {
     // CONSTRUCTORS
     // ════════════════════════════════════════════════════════════════════════════
 
-    /**
-     * NO-ARG CONSTRUCTOR (REQUIRED by JPA/Hibernate)
-     */
     public Transaction() {
     }
 
-    /**
-     * Full constructor for creating new transactions
-     */
     public Transaction(User user, String name, BigDecimal amount, LocalDateTime dateTime, 
                       TransactionType type, String category) {
-        this.user     = user;
-        this.name     = name;
-        this.amount   = amount;
-        this.dateTime = dateTime;
-        this.type     = type;
-        this.category = category;
+        this.user        = user;
+        this.name        = name;
+        this.amount      = amount;
+        this.dateTime    = dateTime;
+        this.type        = type;
+        this.category    = category;
+    }
+
+    public Transaction(User user, String name, BigDecimal amount, LocalDateTime dateTime, 
+                      TransactionType type, String category, String description) {
+        this.user        = user;
+        this.name        = name;
+        this.amount      = amount;
+        this.dateTime    = dateTime;
+        this.type        = type;
+        this.category    = category;
+        this.description = description;
     }
 
     // ════════════════════════════════════════════════════════════════════════════
@@ -95,4 +97,7 @@ public class Transaction {
 
     public String getCategory()               { return category; }
     public void setCategory(String category)  { this.category = category; }
-}
+
+    public String getDescription()            { return description; }
+    public void setDescription(String description) { this.description = description; }
+}
