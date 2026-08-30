@@ -1,0 +1,133 @@
+import { createContext, useContext, useState } from "react";
+
+const translations = {
+  en: {
+    language: "Language",
+    chooseLanguage: "Choose your language",
+    chooseLanguageHint: "You can change this later in Settings.",
+    continue: "Continue",
+    settings: "Settings",
+    yourName: "Your name",
+    monthlyBudget: "Monthly budget (€)",
+    dailyLimit: "Daily limit (€) - optional",
+    save: "Save",
+    cancel: "Cancel",
+    welcomeBack: "Welcome back",
+    logout: "Logout",
+    personalFinanceTracker: "Personal finance tracker",
+    username: "Username",
+    password: "Password",
+    login: "Login",
+    loggingIn: "Logging in...",
+    enterUsername: "Enter username",
+    enterPassword: "Enter password",
+    monthlyBudgetShort: "Monthly budget",
+    spent: "Spent",
+    income: "Income",
+    remaining: "Remaining",
+    addTransaction: "Add transaction",
+    transactions: "Transactions",
+    noTransactions: "No transactions yet.",
+    addOneToGetStarted: "Add one to get started!",
+    expense: "Expense",
+    incomeType: "Income",
+    namePlaceholder: "Name (e.g., Coffee)",
+    amountPlaceholder: "Amount (€)",
+    categoryPlaceholder: "Category (e.g., Food)",
+    reasonPlaceholder: "Reason / note (e.g., lunch with team)",
+    addTransactionButton: "Add transaction",
+    setBudget: "Set budget",
+    clickSettingsToChange: "Click Settings to change",
+    used: "Used",
+    budgetUsed: "of budget used",
+    current: "Current",
+    notSet: "Not set",
+    leaveBlank: "Leave blank to keep the current budget",
+    pleaseFillNameAmount: "Please fill in name and amount",
+    areYouSureLogout: "Are you sure you want to logout?",
+    loading: "Loading...",
+    brandSub: "Personal finance tracker", editName: "Click to edit", recentDaily: "Recent daily", recentWeekly: "Recent weekly", recentMonthly: "Recent monthly", welcome: "Welcome back", email: "Email", firstName: "First name", lastName: "Last name", chooseUsername: "Choose username", enterEmail: "Enter email", firstNamePlaceholder: "First name", lastNamePlaceholder: "Last name", minPassword: "Min 6 characters", confirmPassword: "Confirm password", monthlyBudgetOptional: "Monthly budget (€) - optional", budgetExample: "e.g. 1500", register: "Register", registering: "Registering...", createAccount: "Create account", appTitle: "Steve Budget", backToLogin: "Back to login", daily: "Daily", weekly: "Weekly", monthly: "Monthly", noAccount: "Don't have an account?", registerHere: "Register here",
+  },
+  es: {
+    language: "Idioma", chooseLanguage: "Elige tu idioma", chooseLanguageHint: "Puedes cambiarlo después en Ajustes.", continue: "Continuar", settings: "Ajustes", yourName: "Tu nombre", monthlyBudget: "Presupuesto mensual (€)", dailyLimit: "Límite diario (€) - opcional", save: "Guardar", cancel: "Cancelar", welcomeBack: "Bienvenido de nuevo", logout: "Cerrar sesión", personalFinanceTracker: "Control de finanzas personales", username: "Usuario", password: "Contraseña", login: "Iniciar sesión", loggingIn: "Iniciando sesión...", enterUsername: "Escribe tu usuario", enterPassword: "Escribe tu contraseña", monthlyBudgetShort: "Presupuesto mensual", spent: "Gastado", income: "Ingresos", remaining: "Restante", addTransaction: "Añadir transacción", transactions: "Transacciones", noTransactions: "Aún no hay transacciones.", addOneToGetStarted: "¡Añade una para empezar!", expense: "Gasto", incomeType: "Ingreso", namePlaceholder: "Nombre (ej. Café)", amountPlaceholder: "Importe (€)", categoryPlaceholder: "Categoría (ej. Comida)", reasonPlaceholder: "Motivo / nota (ej. comida con el equipo)", addTransactionButton: "Añadir transacción", setBudget: "Definir presupuesto", clickSettingsToChange: "Pulsa Ajustes para cambiarlo", used: "Usado", budgetUsed: "del presupuesto usado", current: "Actual", notSet: "Sin definir", leaveBlank: "Déjalo vacío para mantener el presupuesto actual", pleaseFillNameAmount: "Completa el nombre y el importe", areYouSureLogout: "¿Seguro que quieres cerrar sesión?", loading: "Cargando...", brandSub: "Control de finanzas personales", editName: "Pulsa para editar", recentDaily: "Actividad diaria", recentWeekly: "Actividad semanal", recentMonthly: "Actividad mensual", welcome: "Bienvenido de nuevo", email: "Correo electrónico", firstName: "Nombre", lastName: "Apellidos", chooseUsername: "Elige un usuario", enterEmail: "Escribe tu correo", firstNamePlaceholder: "Nombre", lastNamePlaceholder: "Apellidos", minPassword: "Mínimo 6 caracteres", confirmPassword: "Confirma la contraseña", monthlyBudgetOptional: "Presupuesto mensual (€) - opcional", budgetExample: "ej. 1500", register: "Registrarse", registering: "Registrando...", createAccount: "Crear cuenta", appTitle: "Steve Budget", backToLogin: "Volver al inicio de sesión", daily: "Diario", weekly: "Semanal", monthly: "Mensual", noAccount: "¿No tienes una cuenta?", registerHere: "Regístrate aquí",
+  },
+  fr: {
+    language: "Langue", chooseLanguage: "Choisissez votre langue", chooseLanguageHint: "Vous pourrez la modifier dans Paramètres.", continue: "Continuer", settings: "Paramètres", yourName: "Votre nom", monthlyBudget: "Budget mensuel (€)", dailyLimit: "Limite quotidienne (€) - facultatif", save: "Enregistrer", cancel: "Annuler", welcomeBack: "Bon retour", logout: "Déconnexion", personalFinanceTracker: "Suivi des finances personnelles", username: "Nom d'utilisateur", password: "Mot de passe", login: "Connexion", loggingIn: "Connexion...", enterUsername: "Saisissez votre nom", enterPassword: "Saisissez votre mot de passe", monthlyBudgetShort: "Budget mensuel", spent: "Dépensé", income: "Revenus", remaining: "Restant", addTransaction: "Ajouter une transaction", transactions: "Transactions", noTransactions: "Aucune transaction pour le moment.", addOneToGetStarted: "Ajoutez-en une pour commencer !", expense: "Dépense", incomeType: "Revenu", namePlaceholder: "Nom (ex. Café)", amountPlaceholder: "Montant (€)", categoryPlaceholder: "Catégorie (ex. Alimentation)", reasonPlaceholder: "Motif / note (ex. déjeuner en équipe)", addTransactionButton: "Ajouter la transaction", setBudget: "Définir le budget", clickSettingsToChange: "Ouvrez Paramètres pour modifier", used: "Utilisé", budgetUsed: "du budget utilisé", current: "Actuel", notSet: "Non défini", leaveBlank: "Laissez vide pour conserver le budget actuel", pleaseFillNameAmount: "Saisissez un nom et un montant", areYouSureLogout: "Voulez-vous vraiment vous déconnecter ?", loading: "Chargement...", brandSub: "Suivi des finances personnelles", editName: "Cliquer pour modifier", recentDaily: "Récent quotidien", recentWeekly: "Récent hebdomadaire", recentMonthly: "Récent mensuel", welcome: "Bon retour", email: "E-mail", firstName: "Prénom", lastName: "Nom", chooseUsername: "Choisissez un nom", enterEmail: "Saisissez votre e-mail", firstNamePlaceholder: "Prénom", lastNamePlaceholder: "Nom", minPassword: "6 caractères minimum", confirmPassword: "Confirmez le mot de passe", monthlyBudgetOptional: "Budget mensuel (€) - facultatif", budgetExample: "ex. 1500", register: "S'inscrire", registering: "Inscription...", createAccount: "Créer un compte", appTitle: "Steve Budget", backToLogin: "Retour à la connexion", daily: "Quotidien", weekly: "Hebdomadaire", monthly: "Mensuel", noAccount: "Vous n'avez pas de compte ?", registerHere: "Inscrivez-vous ici",
+  },
+  pt: {
+    language: "Idioma", chooseLanguage: "Escolha o seu idioma", chooseLanguageHint: "Pode alterar isto mais tarde em Definições.", continue: "Continuar", settings: "Definições", yourName: "O seu nome", monthlyBudget: "Orçamento mensal (€)", dailyLimit: "Limite diário (€) - opcional", save: "Guardar", cancel: "Cancelar", welcomeBack: "Bem-vindo de volta", logout: "Sair", personalFinanceTracker: "Gestor de finanças pessoais", username: "Nome de utilizador", password: "Palavra-passe", login: "Iniciar sessão", loggingIn: "A iniciar sessão...", enterUsername: "Introduza o nome de utilizador", enterPassword: "Introduza a palavra-passe", monthlyBudgetShort: "Orçamento mensal", spent: "Gasto", income: "Rendimento", remaining: "Restante", addTransaction: "Adicionar transação", transactions: "Transações", noTransactions: "Ainda não existem transações.", addOneToGetStarted: "Adicione uma para começar!", expense: "Despesa", incomeType: "Rendimento", namePlaceholder: "Nome (ex. Café)", amountPlaceholder: "Valor (€)", categoryPlaceholder: "Categoria (ex. Alimentação)", reasonPlaceholder: "Motivo / nota (ex. almoço com a equipa)", addTransactionButton: "Adicionar transação", setBudget: "Definir orçamento", clickSettingsToChange: "Abra Definições para alterar", used: "Usado", budgetUsed: "do orçamento utilizado", current: "Atual", notSet: "Não definido", leaveBlank: "Deixe vazio para manter o orçamento atual", pleaseFillNameAmount: "Preencha o nome e o valor", areYouSureLogout: "Tem a certeza de que quer sair?", loading: "A carregar...", brandSub: "Gestor de finanças pessoais", editName: "Clique para editar", recentDaily: "Recente diário", recentWeekly: "Recente semanal", recentMonthly: "Recente mensal", welcome: "Bem-vindo de volta", email: "E-mail", firstName: "Nome", lastName: "Apelido", chooseUsername: "Escolha um nome", enterEmail: "Introduza o e-mail", firstNamePlaceholder: "Nome", lastNamePlaceholder: "Apelido", minPassword: "Mínimo de 6 caracteres", confirmPassword: "Confirme a palavra-passe", monthlyBudgetOptional: "Orçamento mensal (€) - opcional", budgetExample: "ex. 1500", register: "Registar", registering: "A registar...", createAccount: "Criar conta", appTitle: "Steve Budget", backToLogin: "Voltar ao início de sessão", daily: "Diário", weekly: "Semanal", monthly: "Mensal", noAccount: "Não tem uma conta?", registerHere: "Registe-se aqui",
+  },
+};
+
+const languageOptions = [
+  { code: "en", label: "English" },
+  { code: "es", label: "Español" },
+  { code: "fr", label: "Français" },
+  { code: "pt", label: "Português" },
+];
+
+const extraTranslations = {
+  en: { total: "Total", totalBudget: "Total budget", transactionName: "Transaction name", submit: "Submit", today: "Today", limit: "limit", dailyBudget: "Daily budget", monthlyBudgetTitle: "Monthly budget", thisMonth: "This month", budgetCap: "Budget cap line", perMonth: "per month", net: "Net", noTransactionsShort: "No transactions yet", edit: "Edit", lightMode: "Light mode", darkMode: "Dark mode" },
+  es: { total: "Total", totalBudget: "Presupuesto total", transactionName: "Nombre de la transacción", submit: "Enviar", today: "Hoy", limit: "límite", dailyBudget: "Presupuesto diario", monthlyBudgetTitle: "Presupuesto mensual", thisMonth: "Este mes", budgetCap: "Límite del presupuesto", perMonth: "al mes", net: "Neto", noTransactionsShort: "Aún no hay transacciones", edit: "Editar", lightMode: "Modo claro", darkMode: "Modo oscuro" },
+  fr: { total: "Total", totalBudget: "Budget total", transactionName: "Nom de la transaction", submit: "Envoyer", today: "Aujourd'hui", limit: "limite", dailyBudget: "Budget quotidien", monthlyBudgetTitle: "Budget mensuel", thisMonth: "Ce mois-ci", budgetCap: "Plafond du budget", perMonth: "par mois", net: "Net", noTransactionsShort: "Aucune transaction pour le moment", edit: "Modifier", lightMode: "Mode clair", darkMode: "Mode sombre" },
+  pt: { total: "Total", totalBudget: "Orçamento total", transactionName: "Nome da transação", submit: "Enviar", today: "Hoje", limit: "limite", dailyBudget: "Orçamento diário", monthlyBudgetTitle: "Orçamento mensal", thisMonth: "Este mês", budgetCap: "Limite do orçamento", perMonth: "por mês", net: "Líquido", noTransactionsShort: "Ainda não existem transações", edit: "Editar", lightMode: "Modo claro", darkMode: "Modo escuro" },
+};
+
+const LanguageContext = createContext(null);
+
+export function LanguageProvider({ children }) {
+  const [language, setLanguageState] = useState(() => localStorage.getItem("budgetLanguage") || "en");
+  const [showLanguagePicker, setShowLanguagePicker] = useState(() => !localStorage.getItem("budgetLanguage"));
+
+  const setLanguage = (nextLanguage) => {
+    if (!translations[nextLanguage]) return;
+    setLanguageState(nextLanguage);
+    localStorage.setItem("budgetLanguage", nextLanguage);
+  };
+
+  const t = (key) => translations[language][key] || extraTranslations[language][key] || translations.en[key] || extraTranslations.en[key] || key;
+
+  return (
+    <LanguageContext.Provider value={{ language, setLanguage, t, languageOptions, showLanguagePicker, setShowLanguagePicker }}>
+      {children}
+    </LanguageContext.Provider>
+  );
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useLanguage() {
+  return useContext(LanguageContext);
+}
+
+export function LanguagePicker({ forceOpen = false }) {
+  const { language, setLanguage, t, languageOptions, showLanguagePicker, setShowLanguagePicker } = useLanguage();
+  const isOpen = forceOpen || showLanguagePicker;
+  if (!isOpen) return null;
+
+  const choose = (code) => {
+    setLanguage(code);
+    if (!forceOpen) setShowLanguagePicker(false);
+  };
+
+  return (
+    <div className="language-picker-backdrop" role="dialog" aria-modal="true" aria-labelledby="language-picker-title">
+      <div className="language-picker">
+        <div className="language-picker-mark">文</div>
+        <p className="language-picker-eyebrow">BUDGET PRO</p>
+        <h2 id="language-picker-title">{t("chooseLanguage")}</h2>
+        <p className="language-picker-hint">{t("chooseLanguageHint")}</p>
+        <div className="language-options">
+          {languageOptions.map((option) => (
+            <button key={option.code} type="button" className={`language-option ${language === option.code ? "language-option--selected" : ""}`} onClick={() => choose(option.code)}>
+              <span>{option.label}</span>
+              <span aria-hidden="true">{language === option.code ? "✓" : "→"}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" className="language-continue" onClick={() => { setShowLanguagePicker(false); localStorage.setItem("budgetLanguage", language); }}>
+          {t("continue")} <span aria-hidden="true">↗</span>
+        </button>
+      </div>
+    </div>
+  );
+}
