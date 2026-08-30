@@ -10,13 +10,12 @@ import java.util.Map;
 @RestController
 public class HomeController {
 
-    @GetMapping("/")
-    public ResponseEntity<Map<String, Object>> root() {
+    @GetMapping("/api")
+    public ResponseEntity<Map<String, Object>> apiRoot() {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("service", "Steve Budget API");
         response.put("status", "UP");
-        response.put("message", "Backend is running successfully on Render!");
-        response.put("frontendUrl", System.getenv("FRONTEND_URL") != null ? System.getenv("FRONTEND_URL") : "https://full-budget-web.onrender.com");
+        response.put("version", "1.0.0");
         
         Map<String, String> endpoints = new LinkedHashMap<>();
         endpoints.put("auth", "/api/auth/login, /api/auth/register");
@@ -28,14 +27,7 @@ public class HomeController {
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/api")
-    public ResponseEntity<Map<String, String>> apiInfo() {
-        Map<String, String> info = new LinkedHashMap<>();
-        info.put("service", "Steve Budget API");
-        info.put("status", "UP");
-        info.put("version", "1.0.0");
-        return ResponseEntity.ok(info);
-    }
+
 
     @GetMapping("/health")
     public ResponseEntity<Map<String, String>> health() {
