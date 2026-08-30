@@ -205,6 +205,27 @@ body {
   color: #ea580c !important;
 }
 
+/* ── Light Mode Mobile Navigation ───────────────────────────────────────── */
+.app-theme--light .mobile-top-bar {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08) !important;
+}
+
+.app-theme--light .mobile-brand-title {
+  color: #0f172a !important;
+}
+
+.app-theme--light .mobile-icon-btn {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+.app-theme--light .sidebar-backdrop {
+  background: rgba(15, 23, 42, 0.5) !important;
+}
+
 /* ── Light Mode Budget Stats & Progress ─────────────────────────────────── */
 .app-theme--light .ba-budget-label,
 .app-theme--light .ba-stat-label,

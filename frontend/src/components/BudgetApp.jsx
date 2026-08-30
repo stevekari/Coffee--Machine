@@ -55,6 +55,8 @@ export default function BudgetApp({ userId, username, onLogout }) {
     reason: "",
   });
 
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
   // ── API CALLBACKS ─────────────────────────────────────────────────────────
   const loadBudget = useCallback(async () => {
     try {
@@ -375,10 +377,25 @@ export default function BudgetApp({ userId, username, onLogout }) {
         </div>
       )}
 
+      {/* Mobile Drawer Backdrop */}
+      {mobileSidebarOpen && (
+        <div className="sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
+      )}
+
       {/* ════════════════════════════════════════════════════════════════════════════
           ORANGE ANIMATED SIDEBAR (Left side with glowing logo & recent items)
           ════════════════════════════════════════════════════════════════════════════ */}
-      <aside className="sidebar">
+      <aside className={`sidebar ${mobileSidebarOpen ? "sidebar--mobile-open" : ""}`}>
+        {/* Mobile Close Button */}
+        <button
+          type="button"
+          className="sidebar-close-btn"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-label="Close menu"
+        >
+          ✕
+        </button>
+
         {/* Animated Brand Logo */}
         <div className="sidebar-logo">
           <div className="sidebar-logo-icon">💰</div>
@@ -478,6 +495,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
               setSettingsBudget("");
               setSettingsDaily("");
               setShowSettings(true);
+              setMobileSidebarOpen(false);
             }}
           >
             ⚙️ {t("settings")}
@@ -492,17 +510,38 @@ export default function BudgetApp({ userId, username, onLogout }) {
           MAIN CONTENT AREA (Right Side)
           ════════════════════════════════════════════════════════════════════════════ */}
       <main className="main">
+        {/* Mobile Top Header */}
+        <div className="mobile-top-bar">
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open menu"
+          >
+            ☰
+          </button>
+          <div className="mobile-brand-title">
+            💰 BUDGET PRO
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button
+              type="button"
+              className="mobile-icon-btn"
+              onClick={() => {
+                setSettingsName(displayName);
+                setSettingsBudget("");
+                setSettingsDaily("");
+                setShowSettings(true);
+              }}
+              title={t("settings")}
+            >
+              ⚙️
+            </button>
+          </div>
+        </div>
+
         {/* Top Header Bar */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 16,
-            marginBottom: 24,
-          }}
-        >
+        <div className="main-header-bar">
           <div>
             <h1 className="bs-main-title" style={{ fontSize: 26, fontWeight: 900, letterSpacing: 2, margin: 0 }}>
               STEVE BUDGET APPS
