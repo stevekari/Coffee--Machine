@@ -507,9 +507,17 @@ input::placeholder {
   display: inline-block;
 }
 
-.legend-dot.safe { background: #22c55e; }
-.legend-dot.warn { background: #f59e0b; }
-.legend-dot.danger { background: #ef4444; }
+.legend-dot.safe {
+  background: #22c55e;
+}
+
+.legend-dot.warn {
+  background: #f59e0b;
+}
+
+.legend-dot.danger {
+  background: #ef4444;
+}
 
 .legend-txt {
   font-size: 10px;
@@ -530,8 +538,13 @@ input::placeholder {
 }
 
 @keyframes autocatPulse {
-  0%, 100% { box-shadow: 0 0 0 rgba(249, 115, 22, 0); }
-  50% { box-shadow: 0 0 12px rgba(249, 115, 22, 0.35); }
+  0%, 100% {
+    box-shadow: 0 0 0 rgba(249, 115, 22, 0);
+  }
+
+  50% {
+    box-shadow: 0 0 12px rgba(249, 115, 22, 0.35);
+  }
 }
 
 .autocat-pill-icon {
@@ -2032,11 +2045,148 @@ input::placeholder {
   transition: width 0.3s ease;
 }
 
-/* ─── Spending Calendar Heat-Map ─────────────────────────────────────── */
+/* ─── Spending Calendar Heat-Map & Navigation ──────────────────────── */
+.calendar-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.calendar-top-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.calendar-exit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(8px);
+}
+
+.calendar-exit-btn:hover {
+  background: rgba(249, 115, 22, 0.25);
+  border-color: #f97316;
+  color: #fed7aa;
+  transform: translateX(-2px);
+}
+
+.calendar-nav-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.calendar-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.calendar-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+.calendar-nav-btn--today {
+  background: rgba(249, 115, 22, 0.2);
+  border-color: #f97316;
+  color: #fed7aa;
+  font-weight: 800;
+}
+
+.calendar-nav-btn--today:hover {
+  background: #f97316;
+  color: #fff;
+}
+
+.today-badge-chip {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f97316;
+  color: #fff;
+}
+
+.calendar-summary-banner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+}
+
+.cal-stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cal-stat-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.cal-stat-val {
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.cal-stat-val.expense {
+  color: #f87171;
+}
+
+.cal-stat-val.income {
+  color: #4ade80;
+}
+
+.cal-stat-val.muted {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.calendar-legend-bar {
+  margin-bottom: 12px;
+}
+
 .calendar-legend {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
   font-size: 11px;
   color: rgba(255, 255, 255, 0.65);
 }
@@ -2044,7 +2194,7 @@ input::placeholder {
 .legend-item {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .legend-dot {
@@ -2054,13 +2204,13 @@ input::placeholder {
 }
 
 .legend-dot.status-under, .calendar-day-cell.status-under {
-  background: rgba(34, 197, 94, 0.2);
-  border-color: rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.15);
+  border-color: rgba(34, 197, 94, 0.4);
   color: #86efac;
 }
 
 .legend-dot.status-near, .calendar-day-cell.status-near {
-  background: rgba(234, 179, 8, 0.2);
+  background: rgba(234, 179, 8, 0.18);
   border-color: rgba(234, 179, 8, 0.5);
   color: #fde047;
 }
@@ -2071,11 +2221,17 @@ input::placeholder {
   color: #fca5a5;
 }
 
+.legend-dot.status-none, .calendar-day-cell.status-none {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.6);
+}
+
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .calendar-weekday-header {
@@ -2098,11 +2254,13 @@ input::placeholder {
   font-family: inherit;
   cursor: pointer;
   padding: 4px;
-  transition: transform 0.15s, border-color 0.15s;
+  position: relative;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 
 .calendar-day-cell:hover:not(.blank) {
-  transform: scale(1.05);
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .calendar-day-cell.blank {
@@ -2113,10 +2271,12 @@ input::placeholder {
 
 .calendar-day-cell.today {
   border: 2px solid #f97316 !important;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.35);
 }
 
 .calendar-day-cell.selected {
   outline: 2px solid #fff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
 }
 
 .day-number {
@@ -2130,20 +2290,333 @@ input::placeholder {
   margin-top: 2px;
 }
 
+.day-income-dot {
+  font-size: 8px;
+  font-weight: 800;
+  color: #4ade80;
+  margin-top: 1px;
+  background: rgba(34, 197, 94, 0.18);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
 .calendar-day-details {
-  margin-top: 16px;
-  padding: 14px;
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  margin-top: 18px;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  animation: modal-pop 0.25s ease-out;
+}
+
+.calendar-drawer-close {
+  background: rgba(255, 255, 255, 0.1);
+  border: 0;
+  color: #fff;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+}
+
+.calendar-drawer-close:hover {
+  background: rgba(239, 68, 68, 0.4);
 }
 
 .calendar-tx-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 6px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 3px solid rgba(255, 255, 255, 0.2);
+}
+
+.calendar-tx-income {
+  border-left-color: #22c55e;
+  background: rgba(34, 197, 94, 0.06);
+}
+
+.calendar-tx-expense {
+  border-left-color: #ef4444;
+  background: rgba(239, 68, 68, 0.06);
+}
+
+.cal-tx-icon {
+  font-size: 18px;
+}
+
+/* ─── Type Filter Bar (Expenses / Income Switch) ────────────────────── */
+.type-filter-bar {
+  display: flex;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.28);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 16px;
+}
+
+.type-filter-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.type-filter-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.type-filter-btn.active-all {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-weight: 800;
+}
+
+.type-filter-btn.active-expense {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+}
+
+.type-filter-btn.active-income {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.35);
+}
+
+/* ─── Dedicated Income & Expenses Records Views ──────────────────────── */
+.income-records-view, .expense-records-view {
+  animation: modal-pop 0.25s ease-out;
+}
+
+.income-stats-banner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.income-stat-card {
+  padding: 16px 20px;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.12), rgba(15, 10, 46, 0.6));
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  backdrop-filter: blur(8px);
+}
+
+.income-stat-card--expense {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.12), rgba(15, 10, 46, 0.6));
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+.income-stat-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.income-stat-value {
+  font-size: 22px;
+  font-weight: 900;
+  color: #4ade80;
+  letter-spacing: -0.5px;
+}
+
+.income-stat-value--expense {
+  color: #f87171;
+}
+
+/* ─── Modern Income & Expense Cards Grid ────────────────────────────── */
+.income-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .income-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.income-card {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.08), rgba(20, 16, 58, 0.85));
+  border: 1px solid rgba(34, 197, 94, 0.32);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+
+.income-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(34, 197, 94, 0.65);
+  box-shadow: 0 10px 30px rgba(34, 197, 94, 0.2);
+}
+
+.income-card.expense-card-border {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.08), rgba(20, 16, 58, 0.85));
+  border-color: rgba(239, 68, 68, 0.32);
+}
+
+.income-card.expense-card-border:hover {
+  border-color: rgba(239, 68, 68, 0.65);
+  box-shadow: 0 10px 30px rgba(239, 68, 68, 0.2);
+}
+
+.income-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.income-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.income-card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.expense-card-border .income-card-icon {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.income-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.income-card-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  margin-top: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.income-card-amount {
+  font-size: 20px;
+  font-weight: 900;
+  color: #4ade80;
+  text-shadow: 0 0 14px rgba(74, 222, 128, 0.4);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.income-card-amount.expense-amount {
+  color: #f87171;
+  text-shadow: 0 0 14px rgba(248, 113, 113, 0.4);
+}
+
+.income-card-desc {
+  margin: 0;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(0, 0, 0, 0.2);
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.income-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+}
+
+.income-card-datetime {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.income-date-chip, .income-time-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.income-date-chip {
+  background: rgba(249, 115, 22, 0.12);
+  color: #fdba74;
+  border: 1px solid rgba(249, 115, 22, 0.25);
+}
+
+.income-time-chip {
+  background: rgba(59, 130, 246, 0.14);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.28);
+}
+
+.income-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* ─── Savings Goals ─────────────────────────────────────────────────── */
@@ -3109,4 +3582,102 @@ input::placeholder {
 
 .app-theme--light .empty-state-text {
   color: #64748b !important;
+}
+
+/* Light mode for Calendar enhancements & Income / Expense cards */
+.app-theme--light .calendar-exit-btn,
+.app-theme--light .calendar-nav-btn {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.app-theme--light .calendar-exit-btn:hover,
+.app-theme--light .calendar-nav-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.app-theme--light .calendar-nav-btn--today {
+  background: #fff7ed;
+  border-color: #f97316;
+  color: #ea580c;
+}
+
+.app-theme--light .calendar-summary-banner {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.app-theme--light .cal-stat-label {
+  color: #64748b;
+}
+
+.app-theme--light .calendar-day-details {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.app-theme--light .calendar-tx-row {
+  background: #f1f5f9;
+}
+
+.app-theme--light .type-filter-bar {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+
+.app-theme--light .type-filter-btn {
+  color: #64748b;
+}
+
+.app-theme--light .type-filter-btn:hover {
+  color: #0f172a;
+  background: #e2e8f0;
+}
+
+.app-theme--light .type-filter-btn.active-all {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.app-theme--light .income-stat-card {
+  background: linear-gradient(135deg, #f0fdf4, #ffffff) !important;
+  border-color: #bbf7d0 !important;
+}
+
+.app-theme--light .income-stat-card--expense {
+  background: linear-gradient(135deg, #fef2f2, #ffffff) !important;
+  border-color: #fecaca !important;
+}
+
+.app-theme--light .income-stat-label {
+  color: #64748b !important;
+}
+
+.app-theme--light .income-card {
+  background: linear-gradient(135deg, #f0fdf4, #ffffff) !important;
+  border-color: #86efac !important;
+  box-shadow: 0 4px 16px rgba(34, 197, 94, 0.08) !important;
+}
+
+.app-theme--light .income-card.expense-card-border {
+  background: linear-gradient(135deg, #fef2f2, #ffffff) !important;
+  border-color: #fca5a5 !important;
+  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.08) !important;
+}
+
+.app-theme--light .income-card-title {
+  color: #0f172a !important;
+}
+
+.app-theme--light .income-card-desc {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+  color: #475569 !important;
+}
+
+.app-theme--light .income-card-footer {
+  border-top-color: #e2e8f0 !important;
 }

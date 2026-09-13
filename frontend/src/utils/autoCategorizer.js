@@ -262,5 +262,4 @@ export function getCategoryMeta(categoryName) {
   if (nameLower.includes("entertain")) return { category: "Entertainment", icon: "🎬", color: "#eab308" };
   if (nameLower.includes("income") || nameLower.includes("salary")) return { category: "Salary & Income", icon: "💰", color: "#22c55e" };
 
-  return { category: categoryName, icon: "🏷️", color: "#64748b" };
 }

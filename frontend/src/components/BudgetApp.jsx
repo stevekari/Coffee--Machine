@@ -113,6 +113,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
     reason: "",
   });
   const [detectedCategory, setDetectedCategory] = useState(null);
+  const [typeFilter, setTypeFilter] = useState("ALL"); // 'ALL' | 'EXPENSE' | 'INCOME'
 
   // Mobile sidebar
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -486,8 +487,27 @@ export default function BudgetApp({ userId, username, onLogout }) {
       .sort((a, b) => new Date(b.dateTime || b.date || 0) - new Date(a.dateTime || a.date || 0));
   };
 
-  const filteredTransactions =
+  const periodTransactions =
     tabMode === "all" ? txList : getRecentTransactions(tabMode);
+
+  const filteredTransactions = periodTransactions.filter((t) => {
+    if (!t) return false;
+    if (typeFilter === "EXPENSE") return t.type === "EXPENSE";
+    if (typeFilter === "INCOME") return t.type === "INCOME";
+    return true;
+  });
+
+  const incomeTxList = txList
+    .filter((t) => t && t.type === "INCOME")
+    .sort((a, b) => new Date(b.dateTime || b.date || 0) - new Date(a.dateTime || a.date || 0));
+
+  const expenseTxList = txList
+    .filter((t) => t && t.type === "EXPENSE")
+    .sort((a, b) => new Date(b.dateTime || b.date || 0) - new Date(a.dateTime || a.date || 0));
+
+  const avgIncome = incomeTxList.length > 0 ? totalIncome / incomeTxList.length : 0;
+  const maxIncome = incomeTxList.reduce((max, t) => Math.max(max, parseFloat(t.amount || 0)), 0);
+  const avgExpense = expenseTxList.length > 0 ? totalSpent / expenseTxList.length : 0;
 
   // ── RENDER ────────────────────────────────────────────────────────────────
   return (
@@ -961,10 +981,12 @@ export default function BudgetApp({ userId, username, onLogout }) {
           </button>
         </div>
 
-        {/* ── NAVIGATION TABS ─────────────────────────────────────── */}
+        {/* ── NAVIGATION TABS (with Expenses & Income Separation) ── */}
         <nav className="main-nav-tabs-bar" aria-label="Main navigation">
           {[
             { id: "dashboard", icon: "📊", label: t("dashboard") || "Dashboard" },
+            { id: "expenses", icon: "💸", label: t("expensesTab") || "Expenses" },
+            { id: "income", icon: "💵", label: t("incomeTab") || "Income" },
             { id: "analytics", icon: "📈", label: t("analytics") || "Analytics" },
             { id: "calendar", icon: "📅", label: t("calendar") || "Calendar" },
             { id: "goals", icon: "🎯", label: t("savingsGoals") || "Savings Goals" },
@@ -1378,13 +1400,36 @@ export default function BudgetApp({ userId, username, onLogout }) {
               </div>
             </div>
 
-            {/* Transactions List Card */}
+            {/* Transactions List Card with Type Separation Bar */}
             <div className="card">
               <div className="tx-header">
-                <h3 className="chart-title">📊 {t("transactions")}</h3>
+                <div>
+                  <h3 className="chart-title">📊 {t("transactions")}</h3>
+                </div>
+
+                {/* Separation Filter Bar for Expenses and Income */}
+                <div className="type-filter-bar">
+                  {[
+                    { id: "ALL", icon: "🌟", label: t("allTransactions") || "All" },
+                    { id: "EXPENSE", icon: "💸", label: t("expensesTab") || "Expenses" },
+                    { id: "INCOME", icon: "💵", label: t("incomeTab") || "Income" },
+                  ].map((filter) => (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      onClick={() => setTypeFilter(filter.id)}
+                      className={`type-filter-btn ${typeFilter === filter.id ? `active-${filter.id.toLowerCase()}` : ""}`}
+                    >
+                      <span>{filter.icon}</span>
+                      <span>{filter.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Period filter tabs */}
                 <div className="tx-tabs">
                   {[
-                    { id: "all", label: "All" },
+                    { id: "all", label: "All Time" },
                     { id: "daily", label: t("daily") || "Daily" },
                     { id: "weekly", label: t("weekly") || "Weekly" },
                     { id: "monthly", label: t("monthly") || "Monthly" },
@@ -1622,14 +1667,380 @@ export default function BudgetApp({ userId, username, onLogout }) {
           </>
         )}
 
-        {/* ── VIEW 2: ANALYTICS & CATEGORIES ──────────────────────── */}
+        {/* ── VIEW: DEDICATED EXPENSES VIEW ───────────────────────── */}
+        {currentView === "expenses" && (
+          <div className="card expense-records-view">
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 18,
+                flexWrap: "wrap",
+                gap: 10,
+              }}
+            >
+              <div>
+                <h3
+                  className="chart-title"
+                  style={{
+                    margin: 0,
+                    color: "#f97316",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <span>💸</span>
+                  <span>{t("expensesTab") || "Expense Records"}</span>
+                </h3>
+                <p style={{ fontSize: 12, color: "rgba(255,255,255,0.6)", margin: "4px 0 0" }}>
+                  All outgoing payments, purchases, and planned expenses
+                </p>
+              </div>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => setCurrentView("dashboard")}
+                  style={{ width: "auto", margin: 0 }}
+                >
+                  ← {t("exitCalendar") || "Back to Dashboard"}
+                </button>
+              </div>
+            </div>
+
+            {/* Expense Stats Banner */}
+            <div className="income-stats-banner">
+              <div className="income-stat-card">
+                <span className="income-stat-label">💸 Total Spent</span>
+                <span className="income-stat-value expense">
+                  <AnimatedNumber value={totalSpent} prefix="€" decimals={2} />
+                </span>
+              </div>
+              <div className="income-stat-card">
+                <span className="income-stat-label">🛍️ Transactions</span>
+                <span className="income-stat-value">{expenseTxList.length}</span>
+              </div>
+              <div className="income-stat-card">
+                <span className="income-stat-label">⚡ Average Expense</span>
+                <span className="income-stat-value">
+                  <AnimatedNumber value={avgExpense} prefix="€" decimals={2} />
+                </span>
+              </div>
+              <div className="income-stat-card">
+                <span className="income-stat-label">🎯 Monthly Budget</span>
+                <span className="income-stat-value">
+                  <AnimatedNumber value={budgetAmount} prefix="€" decimals={2} />
+                </span>
+              </div>
+            </div>
+
+            {/* Expense Cards Grid */}
+            <h4 style={{ margin: "20px 0 12px", fontSize: 15, fontWeight: 800 }}>
+              📋 {t("expensesTab") || "Expenses"} ({expenseTxList.length})
+            </h4>
+
+            {expenseTxList.length === 0 ? (
+              <div className="empty-state" style={{ padding: "40px 20px" }}>
+                <div className="empty-state-icon">💸</div>
+                <p className="empty-state-text">{t("noExpensesYet")}</p>
+              </div>
+            ) : (
+              <div className="income-cards-grid">
+                {expenseTxList.map((tx) => {
+                  const txDate = new Date(tx.dateTime || tx.date || now);
+                  const timeStr = txDate.toLocaleTimeString(locale, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  });
+                  const dateStrFormatted = txDate.toLocaleDateString(locale, {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  });
+                  const meta = getCategoryMeta(tx.category || "General");
+
+                  return (
+                    <div key={tx.id} className="income-card expense-card-border">
+                      <div className="income-card-header">
+                        <div className="income-card-meta">
+                          <span className="income-card-icon">{meta.icon || "💸"}</span>
+                          <div>
+                            <h4 className="income-card-title">{tx.name}</h4>
+                            <span
+                              className="income-card-cat"
+                              style={{
+                                color: meta.color,
+                                backgroundColor: `${meta.color}20`,
+                                borderColor: `${meta.color}40`,
+                              }}
+                            >
+                              {meta.icon} {tx.category || "General"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="income-card-amount expense-amount">
+                          -<AnimatedNumber value={parseFloat(tx.amount || 0)} prefix="€" decimals={2} />
+                        </div>
+                      </div>
+
+                      <div className="income-card-footer">
+                        <div className="income-card-datetime">
+                          <span className="income-time-chip">🕒 {timeStr}</span>
+                          <span className="income-date-chip">📅 {dateStrFormatted}</span>
+                        </div>
+                        {tx.description && (
+                          <p className="income-card-desc">💬 {tx.description}</p>
+                        )}
+                        <div className="income-card-actions">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingTx({
+                                id: tx.id,
+                                name: tx.name,
+                                amount: tx.amount,
+                                type: tx.type,
+                                category: tx.category,
+                                description: tx.description,
+                              })
+                            }
+                            className="secondary-btn"
+                            style={{ padding: "4px 8px", fontSize: 11 }}
+                            title={t("edit")}
+                          >
+                            ✏️ {t("edit") || "Edit"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTransaction(tx.id)}
+                            className="btn-delete"
+                            title="Delete"
+                          >
+                            🗑
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── VIEW: DEDICATED INCOME VIEW (Cards with exact time and date) ── */}
+        {currentView === "income" && (
+          <div className="card income-records-view">
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 18,
+                flexWrap: "wrap",
+                gap: 10,
+              }}
+            >
+              <div>
+                <h3
+                  className="chart-title"
+                  style={{
+                    margin: 0,
+                    color: "#22c55e",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <span>💵</span>
+                  <span>{t("incomeOverview") || "Income Records & Money Received"}</span>
+                </h3>
+                <p style={{ fontSize: 12, color: "rgba(255,255,255,0.6)", margin: "4px 0 0" }}>
+                  All incoming funds, paychecks, freelancing, dividends, and deposits
+                </p>
+              </div>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => setCurrentView("dashboard")}
+                  style={{ width: "auto", margin: 0 }}
+                >
+                  ← {t("exitCalendar") || "Back to Dashboard"}
+                </button>
+                <button
+                  type="button"
+                  className="primary-btn"
+                  onClick={() => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      type: "INCOME",
+                      category: "Salary & Income",
+                    }));
+                    setCurrentView("dashboard");
+                  }}
+                  style={{
+                    width: "auto",
+                    margin: 0,
+                    background: "linear-gradient(135deg, #16a34a, #22c55e)",
+                  }}
+                >
+                  ➕ Log New Income
+                </button>
+              </div>
+            </div>
+
+            {/* Income Stats Banner */}
+            <div className="income-stats-banner">
+              <div className="income-stat-card">
+                <span className="income-stat-label">💵 {t("totalIncomeReceived") || "Total Income"}</span>
+                <span className="income-stat-value">
+                  <AnimatedNumber value={totalIncome} prefix="€" decimals={2} />
+                </span>
+              </div>
+              <div className="income-stat-card">
+                <span className="income-stat-label">📥 {t("depositsCount") || "Deposits Recorded"}</span>
+                <span className="income-stat-value">{incomeTxList.length}</span>
+              </div>
+              <div className="income-stat-card">
+                <span className="income-stat-label">⚡ {t("avgIncome") || "Average Deposit"}</span>
+                <span className="income-stat-value">
+                  <AnimatedNumber value={avgIncome} prefix="€" decimals={2} />
+                </span>
+              </div>
+              <div className="income-stat-card">
+                <span className="income-stat-label">📈 {t("highestIncome") || "Highest Deposit"}</span>
+                <span className="income-stat-value">
+                  <AnimatedNumber value={maxIncome} prefix="€" decimals={2} />
+                </span>
+              </div>
+            </div>
+
+            {/* Income Cards Grid */}
+            <h4 style={{ margin: "20px 0 12px", fontSize: 15, fontWeight: 800 }}>
+              📋 {t("incomeTab") || "Income Transactions"} ({incomeTxList.length})
+            </h4>
+
+            {incomeTxList.length === 0 ? (
+              <div className="empty-state" style={{ padding: "40px 20px" }}>
+                <div className="empty-state-icon">💵</div>
+                <p className="empty-state-text">{t("noIncomeYet")}</p>
+                <button
+                  type="button"
+                  className="primary-btn"
+                  onClick={() => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      type: "INCOME",
+                      category: "Salary & Income",
+                    }));
+                    setCurrentView("dashboard");
+                  }}
+                  style={{ width: "auto", marginTop: 12, display: "inline-block" }}
+                >
+                  + Add First Income
+                </button>
+              </div>
+            ) : (
+              <div className="income-cards-grid">
+                {incomeTxList.map((tx) => {
+                  const txDate = new Date(tx.dateTime || tx.date || now);
+                  const timeStr = txDate.toLocaleTimeString(locale, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  });
+                  const dateStrFormatted = txDate.toLocaleDateString(locale, {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  });
+                  const meta = getCategoryMeta(tx.category || "Salary & Income");
+
+                  return (
+                    <div key={tx.id} className="income-card">
+                      <div className="income-card-header">
+                        <div className="income-card-meta">
+                          <span className="income-card-icon">{meta.icon || "💵"}</span>
+                          <div>
+                            <h4 className="income-card-title">{tx.name}</h4>
+                            <span
+                              className="income-card-cat"
+                              style={{
+                                color: meta.color,
+                                backgroundColor: `${meta.color}20`,
+                                borderColor: `${meta.color}40`,
+                              }}
+                            >
+                              {meta.icon} {tx.category || "Salary & Income"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="income-card-amount">
+                          +<AnimatedNumber value={parseFloat(tx.amount || 0)} prefix="€" decimals={2} />
+                        </div>
+                      </div>
+
+                      <div className="income-card-footer">
+                        <div className="income-card-datetime">
+                          <span className="income-time-chip">🕒 {timeStr}</span>
+                          <span className="income-date-chip">📅 {dateStrFormatted}</span>
+                        </div>
+                        {tx.description && (
+                          <p className="income-card-desc">💬 {tx.description}</p>
+                        )}
+                        <div className="income-card-actions">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingTx({
+                                id: tx.id,
+                                name: tx.name,
+                                amount: tx.amount,
+                                type: tx.type,
+                                category: tx.category,
+                                description: tx.description,
+                              })
+                            }
+                            className="secondary-btn"
+                            style={{ padding: "4px 8px", fontSize: 11 }}
+                            title={t("edit")}
+                          >
+                            ✏️ {t("edit") || "Edit"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTransaction(tx.id)}
+                            className="btn-delete"
+                            title="Delete"
+                          >
+                            🗑
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── VIEW: ANALYTICS & CATEGORIES ─────────────────────────── */}
         {currentView === "analytics" && (
           <AnalyticsCharts transactions={txList} budgetAmount={budgetAmount} />
         )}
 
-        {/* ── VIEW 3: SPENDING CALENDAR ───────────────────────────── */}
+        {/* ── VIEW: SPENDING CALENDAR (with Exit and Month Navigation) ── */}
         {currentView === "calendar" && (
-          <SpendingCalendar transactions={txList} dailyLimit={dailyLimitAmount} />
+          <SpendingCalendar
+            transactions={txList}
+            dailyLimit={dailyLimitAmount}
+            onExit={() => setCurrentView("dashboard")}
+          />
         )}
 
         {/* ── VIEW 4: SAVINGS GOALS ───────────────────────────────── */}
