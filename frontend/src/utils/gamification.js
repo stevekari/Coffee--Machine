@@ -73,17 +73,21 @@ export const BADGES = [
  * Calculates current active streak in days based on transaction timestamps
  */
 export function calculateStreak(transactions = []) {
-  if (!transactions || transactions.length === 0) return { count: 0, activeToday: false };
+  if (!transactions || !Array.isArray(transactions) || transactions.length === 0) {
+    return { count: 0, currentStreak: 0, activeToday: false };
+  }
 
   const uniqueDays = new Set(
     transactions.map((t) => {
-      const d = new Date(t.dateTime || t.date);
+      const d = new Date(t.dateTime || t.date || Date.now());
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     })
   );
 
   const sortedDays = Array.from(uniqueDays).sort().reverse();
-  if (sortedDays.length === 0) return { count: 0, activeToday: false };
+  if (sortedDays.length === 0) {
+    return { count: 0, currentStreak: 0, activeToday: false };
+  }
 
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -96,7 +100,7 @@ export function calculateStreak(transactions = []) {
   
   // If no transaction today or yesterday, streak is broken
   if (sortedDays[0] !== todayStr && sortedDays[0] !== yesterdayStr) {
-    return { count: 0, activeToday: false };
+    return { count: 0, currentStreak: 0, activeToday: false };
   }
 
   let streak = 0;
@@ -112,21 +116,49 @@ export function calculateStreak(transactions = []) {
     }
   }
 
-  return { count: streak, activeToday };
+  return { count: streak, currentStreak: streak, activeToday };
 }
 
 /**
  * Evaluates which badges are unlocked given user state
+ * Accepts either:
+ * - evaluateBadges(userId, { transactions, goals, scannedCount, exportedCount, dailyLimit })
+ * OR
+ * - evaluateBadges({ userId, transactions, goals, scannedCount, exportedCount, dailyLimit, streakCount })
  */
-export function evaluateBadges(userId, { transactions = [], goals = [], scannedCount = 0, exportedCount = 0, dailyLimit = 50 }) {
-  const { count: streakCount } = calculateStreak(transactions);
-  const storedUnlocked = JSON.parse(localStorage.getItem(`budgetUser_badges_${userId}`) || "[]");
+export function evaluateBadges(param1 = {}, param2 = {}) {
+  let userId = "default";
+  let options = {};
+
+  if (typeof param1 === "object" && param1 !== null && (!param2 || Object.keys(param2).length === 0)) {
+    options = param1;
+    userId = options.userId || "default";
+  } else {
+    userId = param1 || "default";
+    options = param2 || {};
+  }
+
+  const transactions = Array.isArray(options.transactions) ? options.transactions : [];
+  const goals = Array.isArray(options.goals) ? options.goals : [];
+  const scannedCount = options.scannedCount || 0;
+  const exportedCount = options.exportedCount || 0;
+  const dailyLimit = options.dailyLimit || 50;
+
+  const streakResult = calculateStreak(transactions);
+  const streakCount = options.streakCount !== undefined ? options.streakCount : streakResult.count;
+
+  let storedUnlocked = [];
+  try {
+    storedUnlocked = JSON.parse(localStorage.getItem(`budgetUser_badges_${userId}`) || "[]");
+  } catch {
+    storedUnlocked = [];
+  }
 
   // Calculate days under limit
   const daysMap = {};
   transactions.forEach((t) => {
-    if (t.type === "EXPENSE") {
-      const d = new Date(t.dateTime).toDateString();
+    if (t && t.type === "EXPENSE") {
+      const d = new Date(t.dateTime || t.date || Date.now()).toDateString();
       daysMap[d] = (daysMap[d] || 0) + parseFloat(t.amount || 0);
     }
   });
@@ -157,9 +189,12 @@ export function evaluateBadges(userId, { transactions = [], goals = [], scannedC
   });
 
   // Save new unlocked
-  const newlyUnlocked = badgeStatus.filter((b) => b.unlocked).map((b) => b.id);
-  localStorage.setItem(`budgetUser_badges_${userId}`, JSON.stringify(newlyUnlocked));
+  try {
+    const newlyUnlocked = badgeStatus.filter((b) => b.unlocked).map((b) => b.id);
+    localStorage.setItem(`budgetUser_badges_${userId}`, JSON.stringify(newlyUnlocked));
+  } catch {
+    // ignore storage errors
+  }
 
   return badgeStatus;
 }
-

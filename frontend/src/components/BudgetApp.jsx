@@ -240,6 +240,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
   // Gamification & AI Coach metrics
   const streakInfo = calculateStreak(transactions);
   const badges = evaluateBadges({
+    userId,
     transactions,
     budgetAmount,
     streakCount: streakInfo.currentStreak,
