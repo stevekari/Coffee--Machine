@@ -66,6 +66,69 @@ export default function BudgetApp({ userId, username, onLogout }) {
     return localStorage.getItem(`budgetUser_name_${userId}`) || username || "User";
   });
 
+  // Profile Avatar State (Base64 data URL)
+  const [userAvatar, setUserAvatar] = useState(() => {
+    return (
+      localStorage.getItem(`budgetUser_avatar_${userId}`) ||
+      localStorage.getItem(`budgetUser_avatar_${username}`) ||
+      ""
+    );
+  });
+  const fileInputRef = useRef(null);
+  const settingsFileInputRef = useRef(null);
+
+  const getInitials = (name) => {
+    if (!name || typeof name !== "string") return "U";
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  };
+
+  const handleAvatarFileSelected = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxDim = 256;
+        let width = img.width;
+        let height = img.height;
+        if (width > height) {
+          if (width > maxDim) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          }
+        } else {
+          if (height > maxDim) {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+        setUserAvatar(dataUrl);
+        if (userId) localStorage.setItem(`budgetUser_avatar_${userId}`, dataUrl);
+        if (username) localStorage.setItem(`budgetUser_avatar_${username}`, dataUrl);
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleRemoveAvatar = () => {
+    setUserAvatar("");
+    if (userId) localStorage.removeItem(`budgetUser_avatar_${userId}`);
+    if (username) localStorage.removeItem(`budgetUser_avatar_${username}`);
+  };
+
   const [localBudget, setLocalBudget] = useState(() => {
     const stored = localStorage.getItem(`budgetUser_budget_${userId}`);
     return stored ? parseFloat(stored) : null;
@@ -582,6 +645,35 @@ export default function BudgetApp({ userId, username, onLogout }) {
               ⚙️ {t("settings")}
             </h2>
 
+            {/* Profile Photo Section */}
+            <div className="settings-avatar-row">
+              <div className="settings-avatar-preview">
+                {userAvatar ? (
+                  <img src={userAvatar} alt={settingsName} className="settings-avatar-img" />
+                ) : (
+                  <div className="settings-avatar-initials">{getInitials(settingsName)}</div>
+                )}
+              </div>
+              <div className="settings-avatar-actions">
+                <button
+                  type="button"
+                  className="settings-photo-btn primary"
+                  onClick={() => settingsFileInputRef.current && settingsFileInputRef.current.click()}
+                >
+                  📷 {userAvatar ? t("changePhoto") || "Change Photo" : t("uploadPhoto") || "Upload Photo"}
+                </button>
+                {userAvatar && (
+                  <button
+                    type="button"
+                    className="settings-photo-btn danger"
+                    onClick={handleRemoveAvatar}
+                  >
+                    🗑️ {t("removePhoto") || "Remove"}
+                  </button>
+                )}
+              </div>
+            </div>
+
             <label className="auth-label">{t("yourName")}</label>
             <input
               className="bs-form-input"
@@ -692,6 +784,22 @@ export default function BudgetApp({ userId, username, onLogout }) {
         transactions={txList}
       />
 
+      {/* Hidden File Inputs for Profile Photo Upload */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        accept="image/*"
+        style={{ display: "none" }}
+        onChange={handleAvatarFileSelected}
+      />
+      <input
+        type="file"
+        ref={settingsFileInputRef}
+        accept="image/*"
+        style={{ display: "none" }}
+        onChange={handleAvatarFileSelected}
+      />
+
       {/* Mobile Drawer Backdrop */}
       {mobileSidebarOpen && (
         <div
@@ -701,7 +809,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
       )}
 
       {/* ════════════════════════════════════════════════════════════════════════════
-          ORANGE ANIMATED SIDEBAR (Left side with glowing logo & navigation items)
+          ORANGE ANIMATED SIDEBAR (Left side with glowing profile & navigation items)
           ════════════════════════════════════════════════════════════════════════════ */}
       <aside className={`sidebar ${mobileSidebarOpen ? "sidebar--mobile-open" : ""}`}>
         {/* Mobile Close Button */}
@@ -714,30 +822,46 @@ export default function BudgetApp({ userId, username, onLogout }) {
           ✕
         </button>
 
-        {/* Animated Brand Logo */}
-        <div className="sidebar-logo">
-          <div className="sidebar-logo-icon">💰</div>
+        {/* User Profile Card with Photo and Person's Name */}
+        <div className="sidebar-profile-card">
           <div
-            style={{
-              fontWeight: 900,
-              fontSize: 16,
-              letterSpacing: 2,
-              color: "#fff",
-              fontFamily: "'Orbitron', sans-serif",
-            }}
+            className="sidebar-avatar-wrap"
+            onClick={() => fileInputRef.current && fileInputRef.current.click()}
+            title={t("changePhoto") || "Click to upload / change photo"}
           >
-            BUDGET PRO
+            {userAvatar ? (
+              <img src={userAvatar} alt={displayName} className="sidebar-avatar-img" />
+            ) : (
+              <div className="sidebar-avatar-initials">{getInitials(displayName)}</div>
+            )}
+            <div className="sidebar-avatar-overlay">
+              <span>📷</span>
+            </div>
           </div>
-          <p
-            style={{
-              fontSize: 10,
-              color: "rgba(255,255,255,0.75)",
-              letterSpacing: 1,
-              marginTop: 4,
-            }}
-          >
-            {t("brandSub")}
-          </p>
+          <div className="sidebar-user-details">
+            <div className="sidebar-user-name-row">
+              <span className="sidebar-user-name" title={displayName}>
+                {displayName}
+              </span>
+              <button
+                type="button"
+                className="sidebar-name-edit-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSettingsName(displayName);
+                  setShowSettings(true);
+                  setMobileSidebarOpen(false);
+                }}
+                title={t("editName") || "Edit profile"}
+              >
+                ✏️
+              </button>
+            </div>
+            <div className="sidebar-user-status">
+              <span className="user-status-dot"></span>
+              <span className="user-status-text">{t("personalAccount") || "Personal Account"}</span>
+            </div>
+          </div>
         </div>
 
         {/* Quick View Links inside Sidebar */}
@@ -872,7 +996,23 @@ export default function BudgetApp({ userId, username, onLogout }) {
           >
             ☰
           </button>
-          <div className="mobile-brand-title">💰 BUDGET PRO</div>
+          <div
+            className="mobile-profile-chip"
+            onClick={() => {
+              setSettingsName(displayName);
+              setShowSettings(true);
+            }}
+            title={t("settings") || "Profile Settings"}
+          >
+            <div className="mobile-avatar-thumb">
+              {userAvatar ? (
+                <img src={userAvatar} alt={displayName} className="mobile-avatar-img" />
+              ) : (
+                <span className="mobile-avatar-initials">{getInitials(displayName)}</span>
+              )}
+            </div>
+            <span className="mobile-profile-name">{displayName}</span>
+          </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button
               type="button"
@@ -913,49 +1053,63 @@ export default function BudgetApp({ userId, username, onLogout }) {
 
         {/* Top Header Bar */}
         <div className="main-header-bar">
-          <div>
-            <h1
-              className="bs-main-title"
-              style={{ fontSize: 26, fontWeight: 900, letterSpacing: 2, margin: 0 }}
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div
+              className="header-avatar-wrap"
+              onClick={() => fileInputRef.current && fileInputRef.current.click()}
+              title={t("changePhoto") || "Click to upload / change photo"}
             >
-              STEVE BUDGET APPS
-            </h1>
-            <p style={{ fontSize: 13, marginTop: 4 }}>
-              👋 {t("welcomeBack")},{" "}
-              {editingName ? (
-                <input
-                  ref={nameInputRef}
-                  className="ba-name-input"
-                  value={tempName}
-                  onChange={(e) => setTempName(e.target.value)}
-                  onBlur={commitNameEdit}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") commitNameEdit();
-                    if (e.key === "Escape") setEditingName(false);
-                  }}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    borderBottom: "2px solid #f97316",
-                    color: "#f97316",
-                    fontWeight: 800,
-                    fontSize: 14,
-                    outline: "none",
-                  }}
-                />
+              {userAvatar ? (
+                <img src={userAvatar} alt={displayName} className="header-avatar-img" />
               ) : (
-                <strong
-                  onClick={() => {
-                    setTempName(displayName);
-                    setEditingName(true);
-                  }}
-                  style={{ color: "#f97316", cursor: "pointer" }}
-                  title={t("editName")}
-                >
-                  {displayName} ✏️
-                </strong>
+                <div className="header-avatar-initials">{getInitials(displayName)}</div>
               )}
-            </p>
+              <span className="header-avatar-cam">📷</span>
+            </div>
+            <div>
+              <h1
+                className="bs-main-title"
+                style={{ fontSize: 24, fontWeight: 900, letterSpacing: 1.5, margin: 0 }}
+              >
+                {displayName ? `${displayName.toUpperCase()}'S BUDGET` : "STEVE BUDGET APPS"}
+              </h1>
+              <p style={{ fontSize: 13, marginTop: 4 }}>
+                👋 {t("welcomeBack")},{" "}
+                {editingName ? (
+                  <input
+                    ref={nameInputRef}
+                    className="ba-name-input"
+                    value={tempName}
+                    onChange={(e) => setTempName(e.target.value)}
+                    onBlur={commitNameEdit}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") commitNameEdit();
+                      if (e.key === "Escape") setEditingName(false);
+                    }}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      borderBottom: "2px solid #f97316",
+                      color: "#f97316",
+                      fontWeight: 800,
+                      fontSize: 14,
+                      outline: "none",
+                    }}
+                  />
+                ) : (
+                  <strong
+                    onClick={() => {
+                      setTempName(displayName);
+                      setEditingName(true);
+                    }}
+                    style={{ color: "#f97316", cursor: "pointer" }}
+                    title={t("editName")}
+                  >
+                    {displayName} ✏️
+                  </strong>
+                )}
+              </p>
+            </div>
           </div>
 
           {/* Live Clock & Top Controls */}

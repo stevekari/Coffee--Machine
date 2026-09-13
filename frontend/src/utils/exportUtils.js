@@ -1,3 +1,5 @@
+import { getBudgetGrade } from "./monthlyAnalytics";
+
 /**
  * Statement Export Utilities: CSV & Printable PDF Statement
  */
@@ -47,6 +49,8 @@ export function printFinancialReport({
 
   const dateStr = new Date().toLocaleDateString();
   const remaining = budgetAmount - totalSpent;
+  const pct = budgetAmount > 0 ? (totalSpent / budgetAmount) * 100 : 0;
+  const gradeInfo = getBudgetGrade(pct, { totalExpense: totalSpent, limit: budgetAmount, netSavings: totalIncome - totalSpent });
 
   const html = `
     <!DOCTYPE html>
@@ -57,10 +61,13 @@ export function printFinancialReport({
           body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px; color: #1e293b; }
           .header { display: flex; justify-content: space-between; border-bottom: 2px solid #ea580c; padding-bottom: 20px; margin-bottom: 30px; }
           .title { font-size: 24px; font-weight: 900; color: #ea580c; }
-          .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }
+          .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 20px; }
           .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 8px; }
           .stat-label { font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: bold; }
           .stat-val { font-size: 18px; font-weight: 900; margin-top: 4px; }
+          .performance-banner { background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 14px 18px; margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
+          .performance-title { font-size: 14px; font-weight: 800; color: #15803d; }
+          .performance-stars { font-size: 16px; color: #eab308; letter-spacing: 2px; }
           table { width: 100%; border-collapse: collapse; margin-top: 20px; }
           th { background: #f1f5f9; text-align: left; padding: 10px; font-size: 12px; border-bottom: 2px solid #cbd5e1; }
           td { padding: 10px; font-size: 12px; border-bottom: 1px solid #e2e8f0; }
@@ -81,6 +88,17 @@ export function printFinancialReport({
           </div>
         </div>
 
+        <div class="performance-banner">
+          <div>
+            <div class="performance-title">⭐ MONTH PERFORMANCE: ${gradeInfo.tierIcon} ${gradeInfo.tier.toUpperCase()} (${gradeInfo.grade})</div>
+            <div style="font-size: 12px; color: #475569; margin-top: 3px;">${gradeInfo.feedback}</div>
+          </div>
+          <div style="text-align: right;">
+            <div class="performance-stars">${gradeInfo.stars > 0 ? "★".repeat(gradeInfo.stars) : "—"}</div>
+            <div style="font-size: 11px; color: #64748b; font-weight: 700;">${gradeInfo.stars}/5 Stars</div>
+          </div>
+        </div>
+
         <div class="stats">
           <div class="stat-box">
             <div class="stat-label">Total Budget</div>
@@ -97,6 +115,10 @@ export function printFinancialReport({
           <div class="stat-box">
             <div class="stat-label">Remaining Balance</div>
             <div class="stat-val" style="color: ${remaining >= 0 ? '#16a34a' : '#dc2626'};">€${remaining.toFixed(2)}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Budget Used</div>
+            <div class="stat-val" style="color: ${gradeInfo.color};">${pct.toFixed(0)}%</div>
           </div>
         </div>
 

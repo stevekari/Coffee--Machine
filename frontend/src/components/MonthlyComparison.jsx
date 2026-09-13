@@ -116,6 +116,14 @@ export default function MonthlyComparison({
           <div className="hero-card-value">
             <AnimatedNumber value={analytics.currentMonthData.totalExpense} prefix="€" decimals={2} />
           </div>
+          <div className="hero-rating-row">
+            <span className={`hero-tier-chip tier-badge--${(analytics.currentMonthData.tierKey || "").toLowerCase()}`}>
+              {analytics.currentMonthData.tierIcon} {t(analytics.currentMonthData.tierKey) || analytics.currentMonthData.tier}
+            </span>
+            <span className="hero-stars-display" title={`${analytics.currentMonthData.stars}/5 stars`}>
+              {analytics.currentMonthData.stars > 0 ? "★".repeat(analytics.currentMonthData.stars) : "—"}
+            </span>
+          </div>
           <div className="hero-card-footer">
             {analytics.currentMonthData.momChangeDiff !== 0 ? (
               <span
@@ -148,6 +156,16 @@ export default function MonthlyComparison({
               "€0.00"
             )}
           </div>
+          {analytics.highestMonth && analytics.highestMonth.totalExpense > 0 && (
+            <div className="hero-rating-row">
+              <span className={`hero-tier-chip tier-badge--${(analytics.highestMonth.tierKey || "").toLowerCase()}`}>
+                {analytics.highestMonth.tierIcon} {t(analytics.highestMonth.tierKey) || analytics.highestMonth.tier}
+              </span>
+              <span className="hero-stars-display">
+                {"★".repeat(analytics.highestMonth.stars)}
+              </span>
+            </div>
+          )}
           <div className="hero-card-footer">
             {analytics.highestMonth && analytics.highestMonth.topCategory ? (
               <span className="hero-subtext">
@@ -175,6 +193,16 @@ export default function MonthlyComparison({
               "€0.00"
             )}
           </div>
+          {analytics.lowestMonth && analytics.lowestMonth.totalExpense > 0 && (
+            <div className="hero-rating-row">
+              <span className={`hero-tier-chip tier-badge--${(analytics.lowestMonth.tierKey || "").toLowerCase()}`}>
+                {analytics.lowestMonth.tierIcon} {t(analytics.lowestMonth.tierKey) || analytics.lowestMonth.tier}
+              </span>
+              <span className="hero-stars-display">
+                {"★".repeat(analytics.lowestMonth.stars)}
+              </span>
+            </div>
+          )}
           <div className="hero-card-footer">
             {analytics.lowestMonth ? (
               <span className="hero-subtext">
@@ -302,7 +330,7 @@ export default function MonthlyComparison({
                   onClick={() =>
                     setSelectedMonthIndex(selectedMonthIndex === idx ? null : idx)
                   }
-                  title={`Click to view ${m.monthFull} ${selectedYear} breakdown`}
+                  title={`Click to view ${m.monthFull} ${selectedYear} breakdown & report`}
                 >
                   {/* MoM % badge above bar */}
                   <div className="bar-mom-tag">
@@ -341,13 +369,18 @@ export default function MonthlyComparison({
                     {m.totalExpense > 0 ? `€${Math.round(m.totalExpense)}` : "€0"}
                   </span>
 
-                  {/* Grade Badge */}
-                  <span
-                    className="monthly-grade-pill"
-                    style={{ backgroundColor: `${m.gradeColor}22`, color: m.gradeColor, borderColor: `${m.gradeColor}55` }}
-                  >
-                    {m.grade}
-                  </span>
+                  {/* Stars Tag & Performance Tier */}
+                  <div className="bar-stars-tag" title={`${m.stars} Stars · ${t(m.tierKey) || m.tier}`}>
+                    <span className="bar-stars-glyph">
+                      {m.stars > 0 ? "★".repeat(m.stars) : "—"}
+                    </span>
+                    <span
+                      className={`monthly-grade-pill tier-badge--${(m.tierKey || "").toLowerCase()}`}
+                      style={{ backgroundColor: `${m.gradeColor}22`, color: m.gradeColor, borderColor: `${m.gradeColor}55` }}
+                    >
+                      {t(m.tierKey) || m.tier}
+                    </span>
+                  </div>
                 </div>
               );
             })}
@@ -355,7 +388,7 @@ export default function MonthlyComparison({
         </div>
       </div>
 
-      {/* ── Selected Month Detail Drawer ───────────────────────────── */}
+      {/* ── Selected Month Detail Drawer & End of Month Report ─────── */}
       {selectedMonth && (
         <div className="card selected-month-drawer">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
@@ -364,7 +397,7 @@ export default function MonthlyComparison({
                 📅 {selectedMonth.monthFull} {selectedYear} {t("breakdown") || "Breakdown"}
               </h3>
               <p style={{ margin: "2px 0 0", fontSize: 12, opacity: 0.7 }}>
-                {selectedMonth.txCount} transactions recorded · Grade: <strong style={{ color: selectedMonth.gradeColor }}>{selectedMonth.grade} ({selectedMonth.gradeLabel})</strong>
+                {selectedMonth.txCount} transactions recorded · {t("performanceRating") || "Performance"}: <strong style={{ color: selectedMonth.gradeColor }}>{t(selectedMonth.tierKey) || selectedMonth.tier} ({selectedMonth.stars}/5 ⭐)</strong>
               </p>
             </div>
             <button
@@ -375,6 +408,46 @@ export default function MonthlyComparison({
             >
               ✕
             </button>
+          </div>
+
+          {/* 🌟 End of Month Performance Report Card 🌟 */}
+          <div className="month-end-report-card">
+            <div className="month-end-badge-row">
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <span className={`tier-badge tier-badge--${(selectedMonth.tierKey || "").toLowerCase()}`}>
+                  {selectedMonth.tierIcon} {t(selectedMonth.tierKey) || selectedMonth.tier}
+                </span>
+                <span className="month-end-grade-tag" style={{ color: selectedMonth.gradeColor }}>
+                  Grade {selectedMonth.grade}
+                </span>
+              </div>
+              <div className="month-end-score-pill">
+                <span>⭐ {selectedMonth.ratingScore > 0 ? selectedMonth.ratingScore.toFixed(1) : "0.0"} / 5.0</span>
+              </div>
+            </div>
+
+            {/* Glowing 5-Star Visual Row */}
+            <div className="monthly-stars-row" title={`${selectedMonth.stars} out of 5 stars`}>
+              {[1, 2, 3, 4, 5].map((s) => (
+                <span
+                  key={s}
+                  className={`star-glyph ${s <= selectedMonth.stars ? "star-filled" : "star-empty"}`}
+                >
+                  ★
+                </span>
+              ))}
+              <span className="stars-label">
+                ({selectedMonth.stars} {t("starsEarned") || "Stars Earned"})
+              </span>
+            </div>
+
+            {/* Closing Month-End Review Verdict */}
+            <div className="month-end-verdict-box">
+              <span className="month-end-verdict-icon">📋</span>
+              <p className="month-end-verdict">
+                <strong>{t("endOfMonthVerdict") || "End of Month Performance Review"}:</strong> {selectedMonth.feedback}
+              </p>
+            </div>
           </div>
 
           <div className="selected-month-stats-grid">
@@ -446,7 +519,7 @@ export default function MonthlyComparison({
                 <th>{t("budgetUsed") || "% of Budget"}</th>
                 <th>{t("topCategory") || "Top Category"}</th>
                 <th>{t("vsPriorMonth") || "vs Prior Month"}</th>
-                <th>{t("grade") || "Health Grade"}</th>
+                <th>{t("starsAndPerformance") || "Rating & Stars"}</th>
               </tr>
             </thead>
             <tbody>
@@ -496,12 +569,17 @@ export default function MonthlyComparison({
                     )}
                   </td>
                   <td>
-                    <span
-                      className="table-grade-badge"
-                      style={{ backgroundColor: `${m.gradeColor}22`, color: m.gradeColor, borderColor: `${m.gradeColor}66` }}
-                    >
-                      {m.grade}
-                    </span>
+                    <div className="table-stars-cell">
+                      <span className="table-stars-icons" title={`${m.stars}/5 stars`}>
+                        {m.stars > 0 ? "★".repeat(m.stars) : "—"}
+                      </span>
+                      <span
+                        className={`table-tier-badge tier-badge--${(m.tierKey || "").toLowerCase()}`}
+                        style={{ backgroundColor: `${m.gradeColor}22`, color: m.gradeColor, borderColor: `${m.gradeColor}66` }}
+                      >
+                        {m.tierIcon} {t(m.tierKey) || m.tier}
+                      </span>
+                    </div>
                   </td>
                 </tr>
               ))}

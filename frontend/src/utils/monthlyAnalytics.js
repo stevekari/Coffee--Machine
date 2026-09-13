@@ -17,16 +17,111 @@ export const MONTH_NAMES_FULL = [
 ];
 
 /**
- * Calculates grade based on percentage of budget spent
+ * Calculates performance tier, star rating (1-5 stars), and grade based on budget utilization
+ * Tiers:
+ *  - Excellent (5 Stars ⭐⭐⭐⭐⭐): <= 80% spent
+ *  - Good (4 Stars ⭐⭐⭐⭐): 81% - 95% spent
+ *  - Average (3 Stars ⭐⭐⭐): 96% - 100% spent
+ *  - Poor (1-2 Stars ⭐⭐ / ⭐): > 100% spent (over-budget)
  */
-export function getBudgetGrade(pct) {
-  if (pct <= 0) return { grade: "—", label: "No Spend", color: "#94a3b8" };
-  if (pct <= 60) return { grade: "A+", label: "Master Saver", color: "#22c55e" };
-  if (pct <= 75) return { grade: "A", label: "Excellent", color: "#10b981" };
-  if (pct <= 90) return { grade: "B", label: "On Track", color: "#3b82f6" };
-  if (pct <= 100) return { grade: "C", label: "Near Limit", color: "#f59e0b" };
-  if (pct <= 120) return { grade: "D", label: "Over Budget", color: "#f97316" };
-  return { grade: "F", label: "High Overrun", color: "#ef4444" };
+export function getBudgetGrade(pct, { totalExpense = 0, limit = 0, netSavings = 0 } = {}) {
+  if (totalExpense <= 0 && pct <= 0) {
+    return {
+      tier: "No Spend",
+      tierKey: "tierNoSpend",
+      tierIcon: "⚪",
+      stars: 0,
+      starIcons: "—",
+      ratingScore: 0.0,
+      grade: "—",
+      label: "No Spend",
+      color: "#94a3b8",
+      feedback: "No expenses recorded for this month.",
+    };
+  }
+
+  // 1. Excellent: <= 80% spent
+  if (pct <= 80) {
+    return {
+      tier: "Excellent",
+      tierKey: "tierExcellent",
+      tierIcon: "🌟",
+      stars: 5,
+      starIcons: "⭐⭐⭐⭐⭐",
+      ratingScore: 5.0,
+      grade: pct <= 60 ? "A+" : "A",
+      label: "Excellent",
+      color: "#10b981",
+      feedback:
+        netSavings > 0
+          ? `Outstanding discipline! You kept spending at ${pct.toFixed(0)}% of your limit and saved €${netSavings.toFixed(2)}.`
+          : `Outstanding discipline! You stayed well within budget (${pct.toFixed(0)}% used) earning a full 5-star rating.`,
+    };
+  }
+
+  // 2. Good: 81% - 95% spent
+  if (pct <= 95) {
+    return {
+      tier: "Good",
+      tierKey: "tierGood",
+      tierIcon: "👍",
+      stars: 4,
+      starIcons: "⭐⭐⭐⭐",
+      ratingScore: 4.0,
+      grade: "A-",
+      label: "Good",
+      color: "#3b82f6",
+      feedback: `Great budget management! You stayed safely under your spending limit (${pct.toFixed(0)}% used) earning 4 stars.`,
+    };
+  }
+
+  // 3. Average: 96% - 100% spent
+  if (pct <= 100) {
+    return {
+      tier: "Average",
+      tierKey: "tierAverage",
+      tierIcon: "⚖️",
+      stars: 3,
+      starIcons: "⭐⭐⭐",
+      ratingScore: 3.0,
+      grade: "B",
+      label: "Average",
+      color: "#f59e0b",
+      feedback: `Fair spending balance (${pct.toFixed(0)}% used). You remained within budget but were close to reaching your ceiling.`,
+    };
+  }
+
+  // 4. Poor: > 100% spent (Over budget)
+  if (pct <= 125) {
+    const overAmount = limit > 0 && totalExpense > limit ? totalExpense - limit : 0;
+    return {
+      tier: "Poor",
+      tierKey: "tierPoor",
+      tierIcon: "⚠️",
+      stars: 2,
+      starIcons: "⭐⭐",
+      ratingScore: 2.0,
+      grade: "D",
+      label: "Poor",
+      color: "#f97316",
+      feedback: `Budget exceeded by ${overAmount > 0 ? `€${overAmount.toFixed(2)}` : `${(pct - 100).toFixed(0)}%`}. Review non-essential spending to recover balance.`,
+    };
+  }
+
+  // High overrun (> 125%)
+  const overAmount = limit > 0 && totalExpense > limit ? totalExpense - limit : 0;
+  return {
+    tier: "Poor",
+    tierKey: "tierPoor",
+    tierIcon: "⚠️",
+    stars: 1,
+    starIcons: "⭐",
+    ratingScore: 1.0,
+    grade: "F",
+    label: "Poor",
+    color: "#ef4444",
+    feedback: `High budget overrun (${pct.toFixed(0)}% of limit spent${overAmount > 0 ? `, €${overAmount.toFixed(2)} over` : ""}). Substantial trimming recommended.`,
+  };
 }
 
 /**
@@ -95,9 +190,9 @@ export function getYearlyMonthlyAnalytics({
 
     const topCategory = categories[0] || null;
 
-    // Budget utilization
+    // Budget utilization & Performance Rating
     const pctUsed = limit > 0 ? (totalExpense / limit) * 100 : 0;
-    const gradeInfo = getBudgetGrade(pctUsed);
+    const gradeInfo = getBudgetGrade(pctUsed, { totalExpense, limit, netSavings });
 
     monthlyData.push({
       monthIndex: m,
@@ -114,6 +209,13 @@ export function getYearlyMonthlyAnalytics({
       topCategory,
       pctUsed: parseFloat(pctUsed.toFixed(1)),
       isOverBudget: limit > 0 && totalExpense > limit,
+      tier: gradeInfo.tier,
+      tierKey: gradeInfo.tierKey,
+      tierIcon: gradeInfo.tierIcon,
+      stars: gradeInfo.stars,
+      starIcons: gradeInfo.starIcons,
+      ratingScore: gradeInfo.ratingScore,
+      feedback: gradeInfo.feedback,
       grade: gradeInfo.grade,
       gradeLabel: gradeInfo.label,
       gradeColor: gradeInfo.color,

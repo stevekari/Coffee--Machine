@@ -93,9 +93,17 @@ export default function BudgetSetup({ userId, username, onBudgetCreated, onLogou
         {/* Header Controls */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontSize: 28 }}>💰</span>
-            <span style={{ fontSize: 16, fontWeight: 900, fontFamily: "'Orbitron', sans-serif", letterSpacing: 2, color: "#f97316" }}>
-              BUDGET PRO
+            {localStorage.getItem(`budgetUser_avatar_${username}`) ? (
+              <img
+                src={localStorage.getItem(`budgetUser_avatar_${username}`)}
+                alt={username}
+                style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", border: "2px solid #f97316" }}
+              />
+            ) : (
+              <span style={{ fontSize: 26 }}>👤</span>
+            )}
+            <span style={{ fontSize: 16, fontWeight: 900, letterSpacing: 1.5, color: "#f97316" }}>
+              {username ? username.toUpperCase() : "STEVE BUDGET"}
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
