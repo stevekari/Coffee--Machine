@@ -1,10 +1,11 @@
 package com.steve.budget.dto;
 
-
 public class AuthResponse {
 
     private boolean success;
     private String message;
+    private String token;
+    private String tokenType = "Bearer";
     private Long userId;
     private String username;
     private String email;
@@ -18,10 +19,12 @@ public class AuthResponse {
         this.message = message;
     }
 
-    public AuthResponse(boolean success, String message, Long userId, String username,
+    public AuthResponse(boolean success, String message, String token, Long userId, String username,
                         String email, String firstName, String lastName) {
         this.success    = success;
         this.message    = message;
+        this.token      = token;
+        this.tokenType  = "Bearer";
         this.userId     = userId;
         this.username   = username;
         this.email      = email;
@@ -34,6 +37,12 @@ public class AuthResponse {
 
     public String getMessage()               { return message; }
     public void setMessage(String message)   { this.message = message; }
+
+    public String getToken()                 { return token; }
+    public void setToken(String token)       { this.token = token; }
+
+    public String getTokenType()             { return tokenType; }
+    public void setTokenType(String tokenType) { this.tokenType = tokenType; }
 
     public Long getUserId()                  { return userId; }
     public void setUserId(Long userId)       { this.userId = userId; }

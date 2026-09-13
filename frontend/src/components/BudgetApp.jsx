@@ -23,6 +23,8 @@ import {
   getUnreadCount,
   checkBudgetAlerts,
   markAllAsRead,
+  deleteNotification,
+  clearAllNotifications,
 } from "../utils/notificationEngine";
 
 // Sub-components
@@ -86,6 +88,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
   // Notifications state
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifsCount, setUnreadNotifsCount] = useState(0);
+  const [dismissedDailyAlert, setDismissedDailyAlert] = useState(false);
 
   // Settings modal
   const [showSettings, setShowSettings] = useState(false);
@@ -273,12 +276,15 @@ export default function BudgetApp({ userId, username, onLogout }) {
   });
   const allowance = getDailyAllowance(budgetAmount, txList);
 
-  // Check budget alerts
+  // Check budget alerts (monthly, daily limit, streak, goals)
   useEffect(() => {
-    if (!userId || budgetAmount <= 0) return;
+    if (!userId) return;
     checkBudgetAlerts({
       budgetAmount,
       totalSpent: monthlySpent,
+      dailySpent,
+      dailyLimit: dailyLimitAmount,
+      dynamicDailyBudget: allowance.dailyAllowance,
       streak: streakInfo.currentStreak,
       userId,
       goals,
@@ -287,7 +293,17 @@ export default function BudgetApp({ userId, username, onLogout }) {
       refreshNotifications();
     }, 0);
     return () => clearTimeout(timer);
-  }, [userId, budgetAmount, monthlySpent, streakInfo.currentStreak, goals, refreshNotifications]);
+  }, [
+    userId,
+    budgetAmount,
+    monthlySpent,
+    dailySpent,
+    dailyLimitAmount,
+    allowance.dailyAllowance,
+    streakInfo.currentStreak,
+    goals,
+    refreshNotifications,
+  ]);
 
   // ── HANDLERS ──────────────────────────────────────────────────────────────
   const handleNameInputChange = (e) => {
@@ -422,6 +438,16 @@ export default function BudgetApp({ userId, username, onLogout }) {
 
   const handleMarkAllRead = () => {
     markAllAsRead(userId);
+    refreshNotifications();
+  };
+
+  const handleDeleteNotification = (id) => {
+    deleteNotification(userId, id);
+    refreshNotifications();
+  };
+
+  const handleClearAllNotifications = () => {
+    clearAllNotifications(userId);
     refreshNotifications();
   };
 
@@ -654,6 +680,8 @@ export default function BudgetApp({ userId, username, onLogout }) {
         }}
         notifications={notifications}
         onMarkAllAsRead={handleMarkAllRead}
+        onDeleteNotification={handleDeleteNotification}
+        onClearAll={handleClearAllNotifications}
       />
 
       {/* ── EXPORT PDF / CSV REPORT MODAL ─────────────────────────── */}
@@ -1036,6 +1064,44 @@ export default function BudgetApp({ userId, username, onLogout }) {
           ))}
         </nav>
 
+        {/* ── LIVE DAILY OVERSPEND WARNING BANNER ── */}
+        {dailyLimitAmount > 0 && dailySpent > dailyLimitAmount && !dismissedDailyAlert && (
+          <div className="daily-overspend-banner" role="alert">
+            <div className="daily-overspend-banner-left">
+              <span className="daily-overspend-banner-icon">🚨</span>
+              <div className="daily-overspend-banner-text">
+                <div className="daily-overspend-banner-title">
+                  {t("dailyLimitExceededTitle") || "Daily Limit Exceeded! 🚨"}
+                </div>
+                <div className="daily-overspend-banner-sub">
+                  {(t("dailyBannerWarning") || "Daily limit exceeded! You've spent €{spent} today (€{over} over €{limit} limit).")
+                    .replace("{spent}", fmt(dailySpent))
+                    .replace("{over}", fmt(dailySpent - dailyLimitAmount))
+                    .replace("{limit}", fmt(dailyLimitAmount))}
+                </div>
+              </div>
+            </div>
+            <div className="daily-overspend-banner-actions">
+              <button
+                type="button"
+                className="daily-overspend-banner-btn"
+                onClick={() => setShowNotifications(true)}
+              >
+                💡 {t("viewAdvice") || "View Advice"}
+              </button>
+              <button
+                type="button"
+                className="daily-overspend-banner-close"
+                onClick={() => setDismissedDailyAlert(true)}
+                title={t("dismiss") || "Dismiss"}
+                aria-label={t("dismiss") || "Dismiss"}
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* ════════════════════════════════════════════════════════════════════
             DYNAMIC VIEWS (Conditional on currentView)
             ════════════════════════════════════════════════════════════════════ */}
@@ -1043,76 +1109,113 @@ export default function BudgetApp({ userId, username, onLogout }) {
         {/* ── VIEW 1: DASHBOARD (Default) ─────────────────────────── */}
         {currentView === "dashboard" && (
           <>
-            {/* Gauge Card */}
+            {/* Gauge Card with 3-Column Hero Layout: Left (Spent), Middle (Gauge SVG), Right (Income & Remaining), Bottom (Total Budget) */}
             <div className="card gauge-card">
-              <div className="gauge-wrapper">
-                <svg viewBox="0 0 200 200">
-                  <circle
-                    cx="100"
-                    cy="100"
-                    r="80"
-                    fill="none"
-                    stroke="rgba(255,255,255,0.12)"
-                    strokeWidth="12"
-                    className="gauge-track"
-                  />
-                  <circle
-                    cx="100"
-                    cy="100"
-                    r="80"
-                    fill="none"
-                    stroke={gaugeColor}
-                    strokeWidth="12"
-                    strokeDasharray={`${(gaugePercentage / 100) * 502.65} 502.65`}
-                    strokeLinecap="round"
-                    style={{ transition: "stroke-dasharray 0.6s ease" }}
-                  />
-                  <circle cx="100" cy="100" r="8" fill={gaugeColor} className="gauge-hub" />
-                  <line
-                    x1="100"
-                    y1="100"
-                    x2={100 + 60 * Math.cos((gaugeAngle * Math.PI) / 180)}
-                    y2={100 + 60 * Math.sin((gaugeAngle * Math.PI) / 180)}
-                    stroke={gaugeColor}
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    className="gauge-needle"
-                    style={{ transition: "all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)" }}
-                  />
-                </svg>
+              <div className="gauge-hero-grid">
+                {/* ── LEFT SIDE: Total Spent ── */}
+                <div className="gauge-side-panel gauge-side-left">
+                  <div className="gauge-hero-stat-card spent-stat-card">
+                    <div className="gauge-hero-icon-pill spent-pill">
+                      <span>💸</span>
+                    </div>
+                    <span className="gauge-hero-stat-label">{t("spent") || "Total Spent"}</span>
+                    <div className="gauge-hero-stat-value spent">
+                      <AnimatedNumber value={totalSpent} prefix="€" decimals={2} />
+                    </div>
+                    <div className="gauge-hero-stat-sub">
+                      {budgetAmount > 0
+                        ? `${((totalSpent / budgetAmount) * 100).toFixed(0)}% ${t("budgetUsed") || "of budget used"}`
+                        : t("thisMonth") || "This month"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* ── MIDDLE: Gauge SVG ── */}
+                <div className="gauge-center-col">
+                  <div className="gauge-wrapper">
+                    <svg viewBox="0 0 200 200">
+                      <circle
+                        cx="100"
+                        cy="100"
+                        r="80"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.12)"
+                        strokeWidth="12"
+                        className="gauge-track"
+                      />
+                      <circle
+                        cx="100"
+                        cy="100"
+                        r="80"
+                        fill="none"
+                        stroke={gaugeColor}
+                        strokeWidth="12"
+                        strokeDasharray={`${(gaugePercentage / 100) * 502.65} 502.65`}
+                        strokeLinecap="round"
+                        style={{ transition: "stroke-dasharray 0.6s ease" }}
+                      />
+                      <circle cx="100" cy="100" r="8" fill={gaugeColor} className="gauge-hub" />
+                      <line
+                        x1="100"
+                        y1="100"
+                        x2={100 + 60 * Math.cos((gaugeAngle * Math.PI) / 180)}
+                        y2={100 + 60 * Math.sin((gaugeAngle * Math.PI) / 180)}
+                        stroke={gaugeColor}
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        className="gauge-needle"
+                        style={{ transition: "all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)" }}
+                      />
+                    </svg>
+                    <div className="gauge-center-badge">
+                      <span className="gauge-center-pct" style={{ color: gaugeColor }}>
+                        {percentage.toFixed(0)}%
+                      </span>
+                      <span className="gauge-center-sub">{t("used") || "Used"}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ── RIGHT SIDE: Income & Remaining ── */}
+                <div className="gauge-side-panel gauge-side-right">
+                  {/* Income Card */}
+                  <div className="gauge-hero-stat-card income-stat-card">
+                    <div className="gauge-hero-icon-pill income-pill">
+                      <span>💵</span>
+                    </div>
+                    <div className="gauge-hero-stat-body">
+                      <span className="gauge-hero-stat-label">{t("income") || "Income"}</span>
+                      <div className="gauge-hero-stat-value safe">
+                        <AnimatedNumber value={totalIncome} prefix="€" decimals={2} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Remaining Card */}
+                  <div className="gauge-hero-stat-card remaining-stat-card">
+                    <div className="gauge-hero-icon-pill remaining-pill">
+                      <span>🛡️</span>
+                    </div>
+                    <div className="gauge-hero-stat-body">
+                      <span className="gauge-hero-stat-label">{t("remaining") || "Remaining"}</span>
+                      <div className={`gauge-hero-stat-value ${remaining >= 0 ? "safe" : "danger"}`}>
+                        <AnimatedNumber value={Math.max(0, remaining)} prefix="€" decimals={2} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              {/* Stats 4-column row */}
-              <div className="gauge-stats" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
-                <div>
-                  <p className="gauge-stat-label">{t("total")}</p>
-                  <p className="gauge-stat-value total">
+              {/* ── BOTTOM: Total Budget ── */}
+              <div className="gauge-bottom-bar">
+                <div className="gauge-total-badge">
+                  <span className="gauge-total-icon">🎯</span>
+                  <span className="gauge-total-title">{t("totalBudget") || "Total Budget"}:</span>
+                  <span className="gauge-total-amount">
                     <AnimatedNumber value={budgetAmount} prefix="€" decimals={2} />
-                  </p>
-                </div>
-                <div>
-                  <p className="gauge-stat-label">{t("spent")}</p>
-                  <p className="gauge-stat-value spent">
-                    <AnimatedNumber value={totalSpent} prefix="€" decimals={2} />
-                  </p>
-                </div>
-                <div>
-                  <p className="gauge-stat-label">{t("income")}</p>
-                  <p className="gauge-stat-value safe">
-                    <AnimatedNumber value={totalIncome} prefix="€" decimals={2} />
-                  </p>
-                </div>
-                <div>
-                  <p className="gauge-stat-label">{t("remaining")}</p>
-                  <p className={`gauge-stat-value ${remaining >= 0 ? "safe" : "danger"}`}>
-                    <AnimatedNumber value={Math.max(0, remaining)} prefix="€" decimals={2} />
-                  </p>
+                  </span>
                 </div>
               </div>
-
-              <h2 className="gauge-total-label bs-total-budget-title">
-                {t("totalBudget")}: <AnimatedNumber value={budgetAmount} prefix="€" decimals={2} />
-              </h2>
             </div>
 
             {/* Transaction Form Card with Real-Time Auto-Categorization */}

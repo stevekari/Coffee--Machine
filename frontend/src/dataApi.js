@@ -6,14 +6,63 @@ const API_BASE_URL =
       : "/api"
     : "/api");
 
+export function getAuthToken() {
+  if (typeof window !== "undefined") {
+    return localStorage.getItem("authToken") || "";
+  }
+  return "";
+}
+
+export function setAuthToken(token) {
+  if (typeof window !== "undefined") {
+    if (token) {
+      localStorage.setItem("authToken", token);
+    } else {
+      localStorage.removeItem("authToken");
+    }
+  }
+}
+
+export function clearAuthSession() {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("userId");
+    localStorage.removeItem("username");
+  }
+}
+
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, options);
+  const token = getAuthToken();
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
   let data = null;
 
   try {
     data = await response.json();
   } catch {
     data = null;
+  }
+
+  if (response.status === 401) {
+    // If not calling public auth endpoints, trigger unauthorized session event
+    if (!path.startsWith("/auth/")) {
+      clearAuthSession();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("auth:unauthorized"));
+      }
+    }
   }
 
   if (!response.ok) {
@@ -75,4 +124,3 @@ export function deleteTransaction(transactionId) {
 export function updateTransaction(transactionId, changes) {
   return request(`/transactions/${transactionId}`, jsonOptions("PUT", changes));
 }
-

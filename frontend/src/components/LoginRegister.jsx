@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useLanguage } from "../LanguageContext";
 import { ThemeToggle } from "../ThemeContext";
-import { loginUser, registerUser } from "../dataApi";
+import { loginUser, registerUser, setAuthToken } from "../dataApi";
 
 /**
  * LoginRegister Component
  * Shows either login or register form based on the 'mode' state.
- * On success, calls onLoginSuccess with the user ID to switch to the main app.
+ * Implements strong authentication, password visibility toggles, live password strength meter, and JWT token session handling.
  */
 export default function LoginRegister({ onLoginSuccess }) {
   const { language, setLanguage, t, languageOptions, setShowLanguagePicker } = useLanguage();
@@ -14,6 +14,11 @@ export default function LoginRegister({ onLoginSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  // Visibility toggle states
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showRegisterPassword, setShowRegisterPassword] = useState(false);
+  const [showRegisterConfirmPassword, setShowRegisterConfirmPassword] = useState(false);
 
   // Login form
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
@@ -29,17 +34,60 @@ export default function LoginRegister({ onLoginSuccess }) {
     monthlyBudget: "",
   });
 
+  // Password rules validation
+  const pwdValidation = useMemo(() => {
+    const pwd = registerForm.password || "";
+    const hasLength = pwd.length >= 8;
+    const hasUpper = /[A-Z]/.test(pwd);
+    const hasLower = /[a-z]/.test(pwd);
+    const hasNumber = /[0-9]/.test(pwd);
+    const hasSpecial = /[@$!%*?&#^()_+\-=[\]{};':"\\|,.<>/?]/.test(pwd);
+
+    const score = [hasLength, hasUpper, hasLower, hasNumber, hasSpecial].filter(Boolean).length;
+    let label = t("pwdWeak") || "Weak";
+    let color = "#ef4444"; // red
+
+    if (score >= 5) {
+      label = t("pwdVeryStrong") || "Very Strong";
+      color = "#10b981"; // emerald
+    } else if (score >= 4) {
+      label = t("pwdStrong") || "Strong";
+      color = "#22c55e"; // green
+    } else if (score >= 3) {
+      label = t("pwdMedium") || "Medium";
+      color = "#f59e0b"; // amber
+    }
+
+    return {
+      hasLength,
+      hasUpper,
+      hasLower,
+      hasNumber,
+      hasSpecial,
+      score,
+      label,
+      color,
+      isValid: score === 5,
+    };
+  }, [registerForm.password, t]);
+
   // ── Login handler ────────────────────────────────────────────────────
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
     setSuccess("");
+
+    if (!loginForm.username.trim() || !loginForm.password) {
+      setError(t("usernameRequired") || "Username and password are required");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const data = await loginUser({
-        username: loginForm.username,
+        username: loginForm.username.trim(),
         password: loginForm.password,
       });
 
@@ -47,6 +95,10 @@ export default function LoginRegister({ onLoginSuccess }) {
         setSuccess(t("loginSuccessful") || "Login successful! Redirecting...");
         localStorage.setItem("userId", data.userId);
         localStorage.setItem("username", data.username);
+        if (data.token) {
+          setAuthToken(data.token);
+        }
+
         // Apply pending budget from registration if no budget set yet for this user
         const pendingKey = `pendingBudget_${data.username}`;
         const pending = localStorage.getItem(pendingKey);
@@ -54,12 +106,12 @@ export default function LoginRegister({ onLoginSuccess }) {
           localStorage.setItem(`budgetUser_budget_${data.userId}`, pending);
           localStorage.removeItem(pendingKey);
         }
-        setTimeout(() => onLoginSuccess(data.userId), 1000);
+        setTimeout(() => onLoginSuccess(data.userId), 800);
       } else {
         setError(data.message || "Login failed");
       }
     } catch (err) {
-      setError("Error connecting to server: " + err.message);
+      setError(err.message || "Error connecting to server");
     } finally {
       setLoading(false);
     }
@@ -72,7 +124,7 @@ export default function LoginRegister({ onLoginSuccess }) {
     setError("");
     setSuccess("");
 
-    // Client-side validation
+    // Client-side strong validation
     if (!registerForm.username.trim()) {
       setError(t("usernameRequired") || "Username is required");
       return;
@@ -81,8 +133,8 @@ export default function LoginRegister({ onLoginSuccess }) {
       setError(t("emailRequired") || "Email is required");
       return;
     }
-    if (registerForm.password.length < 6) {
-      setError(t("passwordMinLength") || "Password must be at least 6 characters");
+    if (!pwdValidation.isValid) {
+      setError(t("passwordMinLength") || "Password must be at least 8 characters with upper, lower, number & symbol");
       return;
     }
     if (registerForm.password !== registerForm.confirmPassword) {
@@ -93,33 +145,46 @@ export default function LoginRegister({ onLoginSuccess }) {
     setLoading(true);
 
     try {
-      const data = await registerUser(registerForm);
+      const data = await registerUser({
+        username: registerForm.username.trim(),
+        email: registerForm.email.trim(),
+        password: registerForm.password,
+        confirmPassword: registerForm.confirmPassword,
+        firstName: registerForm.firstName?.trim() || "",
+        lastName: registerForm.lastName?.trim() || "",
+      });
 
       if (data.success) {
-        // Save monthly budget to localStorage keyed by username so it loads after login
-        if (registerForm.monthlyBudget && parseFloat(registerForm.monthlyBudget) > 0) {
-          localStorage.setItem(`pendingBudget_${registerForm.username}`, String(parseFloat(registerForm.monthlyBudget)));
+        const userId = data.userId;
+        const username = data.username || registerForm.username.trim();
+
+        localStorage.setItem("userId", userId);
+        localStorage.setItem("username", username);
+        if (data.token) {
+          setAuthToken(data.token);
         }
-        setSuccess(t("registerSuccessful") || "Registration successful! Redirecting to login...");
+
+        // Store budget directly for this user if provided
+        if (registerForm.monthlyBudget && parseFloat(registerForm.monthlyBudget) > 0) {
+          const budgetVal = String(parseFloat(registerForm.monthlyBudget));
+          localStorage.setItem(`budgetUser_budget_${userId}`, budgetVal);
+        }
+
+        // Store display name if provided
+        if (registerForm.firstName) {
+          const fullName = `${registerForm.firstName} ${registerForm.lastName || ""}`.trim();
+          localStorage.setItem(`budgetUser_name_${userId}`, fullName || username);
+        }
+
+        setSuccess(t("registerSuccessfulHome") || "Account created successfully! Welcome, taking you straight home...");
         setTimeout(() => {
-          setMode("login");
-          setRegisterForm({
-            username: "",
-            email: "",
-            password: "",
-            confirmPassword: "",
-            firstName: "",
-            lastName: "",
-            monthlyBudget: "",
-          });
-          setError("");
-          setSuccess("");
-        }, 1500);
+          onLoginSuccess(userId);
+        }, 800);
       } else {
         setError(data.message || "Registration failed");
       }
     } catch (err) {
-      setError("Error connecting to server: " + err.message);
+      setError(err.message || "Error connecting to server");
     } finally {
       setLoading(false);
     }
@@ -136,6 +201,8 @@ export default function LoginRegister({ onLoginSuccess }) {
               setMode("login");
               setError("");
               setSuccess("");
+              setShowRegisterPassword(false);
+              setShowRegisterConfirmPassword(false);
               setRegisterForm({
                 username: "",
                 email: "",
@@ -156,7 +223,7 @@ export default function LoginRegister({ onLoginSuccess }) {
         {/* Logo & Header */}
         <div className="logo-section">
           <div className="logo-emoji">
-            💰
+            🔒
           </div>
           <h1 className="main-title">
             STEVE BUDGET
@@ -222,34 +289,50 @@ export default function LoginRegister({ onLoginSuccess }) {
             <input
               className="auth-input"
               type="text"
+              autoComplete="username"
               placeholder={t("enterUsername")}
               value={loginForm.username}
               onChange={(e) =>
                 setLoginForm({ ...loginForm, username: e.target.value })
               }
               disabled={loading}
+              required
             />
 
             <label className="auth-label">
               {t("password")}
             </label>
-            <input
-              className="auth-input"
-              type="password"
-              placeholder={t("enterPassword")}
-              value={loginForm.password}
-              onChange={(e) =>
-                setLoginForm({ ...loginForm, password: e.target.value })
-              }
-              disabled={loading}
-            />
+            <div className="password-input-wrapper">
+              <input
+                className="auth-input auth-password-input"
+                type={showLoginPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder={t("enterPassword")}
+                value={loginForm.password}
+                onChange={(e) =>
+                  setLoginForm({ ...loginForm, password: e.target.value })
+                }
+                disabled={loading}
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                onClick={() => setShowLoginPassword((prev) => !prev)}
+                title={showLoginPassword ? (t("hidePassword") || "Hide password") : (t("showPassword") || "Show password")}
+                aria-label={showLoginPassword ? "Hide password" : "Show password"}
+                tabIndex="-1"
+              >
+                {showLoginPassword ? "🙈" : "👁️"}
+              </button>
+            </div>
 
             <button
               type="submit"
               className="primary-btn"
               disabled={loading}
             >
-              {loading ? t("loggingIn") : t("login")}
+              {loading ? t("loggingIn") : `🔒 ${t("login")}`}
             </button>
           </form>
         ) : (
@@ -261,12 +344,14 @@ export default function LoginRegister({ onLoginSuccess }) {
             <input
               className="auth-input"
               type="text"
+              autoComplete="username"
               placeholder={t("chooseUsername")}
               value={registerForm.username}
               onChange={(e) =>
                 setRegisterForm({ ...registerForm, username: e.target.value })
               }
               disabled={loading}
+              required
             />
 
             <label className="auth-label">
@@ -275,12 +360,14 @@ export default function LoginRegister({ onLoginSuccess }) {
             <input
               className="auth-input"
               type="email"
+              autoComplete="email"
               placeholder={t("enterEmail")}
               value={registerForm.email}
               onChange={(e) =>
                 setRegisterForm({ ...registerForm, email: e.target.value })
               }
               disabled={loading}
+              required
             />
 
             <label className="auth-label">
@@ -314,33 +401,101 @@ export default function LoginRegister({ onLoginSuccess }) {
             <label className="auth-label">
               {t("password")}
             </label>
-            <input
-              className="auth-input"
-              type="password"
-              placeholder={t("minPassword")}
-              value={registerForm.password}
-              onChange={(e) =>
-                setRegisterForm({ ...registerForm, password: e.target.value })
-              }
-              disabled={loading}
-            />
+            <div className="password-input-wrapper">
+              <input
+                className="auth-input auth-password-input"
+                type={showRegisterPassword ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder={t("minPassword")}
+                value={registerForm.password}
+                onChange={(e) =>
+                  setRegisterForm({ ...registerForm, password: e.target.value })
+                }
+                disabled={loading}
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                onClick={() => setShowRegisterPassword((prev) => !prev)}
+                title={showRegisterPassword ? (t("hidePassword") || "Hide password") : (t("showPassword") || "Show password")}
+                aria-label={showRegisterPassword ? "Hide password" : "Show password"}
+                tabIndex="-1"
+              >
+                {showRegisterPassword ? "🙈" : "👁️"}
+              </button>
+            </div>
+
+            {/* Live Password Strength Meter */}
+            {registerForm.password.length > 0 && (
+              <div className="pwd-strength-container">
+                <div className="pwd-strength-header">
+                  <span className="pwd-strength-label">{t("pwdStrength") || "Password Strength"}:</span>
+                  <span className="pwd-strength-score" style={{ color: pwdValidation.color, fontWeight: 700 }}>
+                    {pwdValidation.label}
+                  </span>
+                </div>
+
+                <div className="pwd-strength-track">
+                  <div
+                    className="pwd-strength-bar"
+                    style={{
+                      width: `${(pwdValidation.score / 5) * 100}%`,
+                      backgroundColor: pwdValidation.color,
+                    }}
+                  />
+                </div>
+
+                <div className="pwd-rules-grid">
+                  <span className={`pwd-rule-item ${pwdValidation.hasLength ? "valid" : ""}`}>
+                    {pwdValidation.hasLength ? "✓" : "•"} {t("pwdLength") || "8+ chars"}
+                  </span>
+                  <span className={`pwd-rule-item ${pwdValidation.hasUpper ? "valid" : ""}`}>
+                    {pwdValidation.hasUpper ? "✓" : "•"} {t("pwdUpper") || "Uppercase"}
+                  </span>
+                  <span className={`pwd-rule-item ${pwdValidation.hasLower ? "valid" : ""}`}>
+                    {pwdValidation.hasLower ? "✓" : "•"} {t("pwdLower") || "Lowercase"}
+                  </span>
+                  <span className={`pwd-rule-item ${pwdValidation.hasNumber ? "valid" : ""}`}>
+                    {pwdValidation.hasNumber ? "✓" : "•"} {t("pwdNumber") || "Number"}
+                  </span>
+                  <span className={`pwd-rule-item ${pwdValidation.hasSpecial ? "valid" : ""}`}>
+                    {pwdValidation.hasSpecial ? "✓" : "•"} {t("pwdSpecial") || "Symbol"}
+                  </span>
+                </div>
+              </div>
+            )}
 
             <label className="auth-label">
               {t("confirmPassword")}
             </label>
-            <input
-              className="auth-input"
-              type="password"
-              placeholder={t("confirmPassword")}
-              value={registerForm.confirmPassword}
-              onChange={(e) =>
-                setRegisterForm({
-                  ...registerForm,
-                  confirmPassword: e.target.value,
-                })
-              }
-              disabled={loading}
-            />
+            <div className="password-input-wrapper">
+              <input
+                className="auth-input auth-password-input"
+                type={showRegisterConfirmPassword ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder={t("confirmPassword")}
+                value={registerForm.confirmPassword}
+                onChange={(e) =>
+                  setRegisterForm({
+                    ...registerForm,
+                    confirmPassword: e.target.value,
+                  })
+                }
+                disabled={loading}
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                onClick={() => setShowRegisterConfirmPassword((prev) => !prev)}
+                title={showRegisterConfirmPassword ? (t("hidePassword") || "Hide password") : (t("showPassword") || "Show password")}
+                aria-label={showRegisterConfirmPassword ? "Hide password" : "Show password"}
+                tabIndex="-1"
+              >
+                {showRegisterConfirmPassword ? "🙈" : "👁️"}
+              </button>
+            </div>
 
             <label className="auth-label">
               {t("monthlyBudgetOptional")}
@@ -363,7 +518,7 @@ export default function LoginRegister({ onLoginSuccess }) {
               className="primary-btn"
               disabled={loading}
             >
-              {loading ? t("registering") : t("createAccount")}
+              {loading ? t("registering") : `🛡️ ${t("createAccount")}`}
             </button>
           </form>
         )}
@@ -380,6 +535,7 @@ export default function LoginRegister({ onLoginSuccess }) {
                 setMode("register");
                 setError("");
                 setSuccess("");
+                setShowLoginPassword(false);
               }}
               className="secondary-btn"
             >
@@ -397,6 +553,8 @@ export default function LoginRegister({ onLoginSuccess }) {
                 setMode("login");
                 setError("");
                 setSuccess("");
+                setShowRegisterPassword(false);
+                setShowRegisterConfirmPassword(false);
               }}
               className="secondary-btn"
             >

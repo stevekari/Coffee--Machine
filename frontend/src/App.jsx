@@ -3,9 +3,8 @@ import BudgetSetup from "./components/BudgetSetup";
 import BudgetApp from "./components/BudgetApp";
 import LoginRegister from "./components/LoginRegister";
 import { LanguagePicker, LanguageProvider, useLanguage } from "./LanguageContext";
-import { getUserBudgets } from "./dataApi";
+import { getUserBudgets, clearAuthSession } from "./dataApi";
 import { ThemeProvider } from "./ThemeContext";
-
 
 function AppContent() {
   const { t } = useLanguage();
@@ -38,10 +37,13 @@ function AppContent() {
           }
         } catch (err) {
           console.warn("Session check:", err.message);
-          // If stored user ID does not exist in backend database (e.g. database reset/restarted), clear stale session
-          if (err.message && err.message.toLowerCase().includes("user not found")) {
-            localStorage.removeItem("userId");
-            localStorage.removeItem("username");
+          // If token expired or user not found, clear stale credentials
+          if (
+            (err.message && err.message.toLowerCase().includes("unauthorized")) ||
+            (err.message && err.message.toLowerCase().includes("user not found")) ||
+            (err.message && err.message.toLowerCase().includes("access denied"))
+          ) {
+            clearAuthSession();
             if (isMounted) {
               setCurrentUser(null);
               setHasBudget(false);
@@ -56,8 +58,19 @@ function AppContent() {
 
     checkBudget();
 
+    const handleUnauthorized = () => {
+      clearAuthSession();
+      if (isMounted) {
+        setCurrentUser(null);
+        setHasBudget(false);
+      }
+    };
+
+    window.addEventListener("auth:unauthorized", handleUnauthorized);
+
     return () => {
       isMounted = false;
+      window.removeEventListener("auth:unauthorized", handleUnauthorized);
     };
   }, [currentUser]);
 
@@ -85,8 +98,7 @@ function AppContent() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("userId");
-    localStorage.removeItem("username");
+    clearAuthSession();
     setCurrentUser(null);
     setHasBudget(false);
   };

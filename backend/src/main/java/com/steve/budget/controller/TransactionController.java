@@ -1,29 +1,17 @@
 package com.steve.budget.controller;
 
 import com.steve.budget.dto.TransactionDTO;
+import com.steve.budget.security.UserPrincipal;
 import com.steve.budget.service.TransactionService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
-/**
- * TransactionController
- *
- * FIXED VERSION - Supports both:
- *   1. User-scoped transactions: /api/transactions/user/{userId}/...
- *   2. General transactions: /api/transactions/... (gets ALL)
- *
- * YOUR ORIGINAL CONTROLLER CALLED:
- *   - transactionService.getDailyTransactions()           ← NO userId parameter
- *   - transactionService.getWeeklyTransactions()          ← NO userId parameter
- *   - transactionService.getMonthlyTransactions()         ← NO userId parameter
- *
- * NEW FIXED CONTROLLER:
- *   - Calls service methods that DON'T require userId for backward compatibility
- *   - Also includes NEW routes with userId for proper multi-user support
- */
 @RestController
 @RequestMapping("/api/transactions")
 public class TransactionController {
@@ -35,59 +23,77 @@ public class TransactionController {
         this.transactionService = transactionService;
     }
 
-    // ════════════════════════════════════════════════════════════════════════════
-    // OLD ENDPOINTS (backward compatible - gets ALL transactions)
-    // ════════════════════════════════════════════════════════════════════════════
-
     /**
      * POST /api/transactions
-     * Add a new transaction
+     * Add a new transaction for the authenticated user
      */
-    
-    @RequestMapping("/")
-    public String Home() {
-    	return "<h1>Hello</h1>";
-    }
     @PostMapping
-    public ResponseEntity<TransactionDTO> addTransaction(@RequestBody TransactionDTO dto) {
+    public ResponseEntity<TransactionDTO> addTransaction(
+            @RequestBody TransactionDTO dto,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
+        if (principal != null) {
+            dto.setUserId(principal.getId());
+        }
+        
         TransactionDTO created = transactionService.addTransaction(dto);
         return ResponseEntity.ok(created);
     }
 
     /**
      * GET /api/transactions
-     * Get ALL transactions (all users)
+     * Get transactions for the authenticated user
      */
     @GetMapping
-    public ResponseEntity<List<TransactionDTO>> getAllTransactions() {
-        return ResponseEntity.ok(transactionService.getAllTransactions());
+    public ResponseEntity<List<TransactionDTO>> getAllTransactions(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
+        if (principal != null) {
+            return ResponseEntity.ok(transactionService.getUserTransactions(principal.getId()));
+        }
+        return ResponseEntity.ok(List.of());
     }
 
     /**
      * GET /api/transactions/daily
-     * Get ALL transactions from today (all users)
+     * Get today's transactions for the authenticated user
      */
     @GetMapping("/daily")
-    public ResponseEntity<List<TransactionDTO>> getDailyTransactions() {
-        return ResponseEntity.ok(transactionService.getDailyTransactionsAll());
+    public ResponseEntity<List<TransactionDTO>> getDailyTransactions(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
+        if (principal != null) {
+            return ResponseEntity.ok(transactionService.getDailyTransactions(principal.getId()));
+        }
+        return ResponseEntity.ok(List.of());
     }
 
     /**
      * GET /api/transactions/weekly
-     * Get ALL transactions from last 7 days (all users)
+     * Get weekly transactions for the authenticated user
      */
     @GetMapping("/weekly")
-    public ResponseEntity<List<TransactionDTO>> getWeeklyTransactions() {
-        return ResponseEntity.ok(transactionService.getWeeklyTransactionsAll());
+    public ResponseEntity<List<TransactionDTO>> getWeeklyTransactions(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
+        if (principal != null) {
+            return ResponseEntity.ok(transactionService.getWeeklyTransactions(principal.getId()));
+        }
+        return ResponseEntity.ok(List.of());
     }
 
     /**
      * GET /api/transactions/monthly
-     * Get ALL transactions from this month (all users)
+     * Get monthly transactions for the authenticated user
      */
     @GetMapping("/monthly")
-    public ResponseEntity<List<TransactionDTO>> getMonthlyTransactions() {
-        return ResponseEntity.ok(transactionService.getMonthlyTransactionsAll());
+    public ResponseEntity<List<TransactionDTO>> getMonthlyTransactions(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
+        if (principal != null) {
+            return ResponseEntity.ok(transactionService.getMonthlyTransactions(principal.getId()));
+        }
+        return ResponseEntity.ok(List.of());
     }
 
     /**
@@ -95,7 +101,11 @@ public class TransactionController {
      * Update an existing transaction
      */
     @PutMapping("/{id}")
-    public ResponseEntity<TransactionDTO> updateTransaction(@PathVariable Long id, @RequestBody TransactionDTO dto) {
+    public ResponseEntity<TransactionDTO> updateTransaction(
+            @PathVariable Long id,
+            @RequestBody TransactionDTO dto,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
         TransactionDTO updated = transactionService.updateTransaction(id, dto);
         return ResponseEntity.ok(updated);
     }
@@ -105,7 +115,11 @@ public class TransactionController {
      * Partially update an existing transaction
      */
     @PatchMapping("/{id}")
-    public ResponseEntity<TransactionDTO> patchTransaction(@PathVariable Long id, @RequestBody TransactionDTO dto) {
+    public ResponseEntity<TransactionDTO> patchTransaction(
+            @PathVariable Long id,
+            @RequestBody TransactionDTO dto,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
         TransactionDTO updated = transactionService.updateTransaction(id, dto);
         return ResponseEntity.ok(updated);
     }
@@ -115,48 +129,76 @@ public class TransactionController {
      * Delete a transaction
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTransaction(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteTransaction(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
         transactionService.deleteTransaction(id);
         return ResponseEntity.noContent().build();
     }
 
-    // ════════════════════════════════════════════════════════════════════════════
-    // NEW ENDPOINTS (user-scoped - proper multi-user support)
-    // ════════════════════════════════════════════════════════════════════════════
-
     /**
      * GET /api/transactions/user/{userId}
-     * Get ALL transactions for a specific user
+     * Get transactions for a specific user (verifies ownership)
      */
     @GetMapping("/user/{userId}")
-    public ResponseEntity<List<TransactionDTO>> getUserTransactions(@PathVariable Long userId) {
+    public ResponseEntity<?> getUserTransactions(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
+        if (principal != null && !principal.getId().equals(userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", "Access denied: cannot access another user's transactions"));
+        }
+
         return ResponseEntity.ok(transactionService.getUserTransactions(userId));
     }
 
     /**
      * GET /api/transactions/user/{userId}/daily
-     * Get today's transactions for a user
      */
     @GetMapping("/user/{userId}/daily")
-    public ResponseEntity<List<TransactionDTO>> getUserDailyTransactions(@PathVariable Long userId) {
+    public ResponseEntity<?> getUserDailyTransactions(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
+        if (principal != null && !principal.getId().equals(userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", "Access denied: cannot access another user's transactions"));
+        }
+
         return ResponseEntity.ok(transactionService.getDailyTransactions(userId));
     }
 
     /**
      * GET /api/transactions/user/{userId}/weekly
-     * Get last 7 days transactions for a user
      */
     @GetMapping("/user/{userId}/weekly")
-    public ResponseEntity<List<TransactionDTO>> getUserWeeklyTransactions(@PathVariable Long userId) {
+    public ResponseEntity<?> getUserWeeklyTransactions(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
+        if (principal != null && !principal.getId().equals(userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", "Access denied: cannot access another user's transactions"));
+        }
+
         return ResponseEntity.ok(transactionService.getWeeklyTransactions(userId));
     }
 
     /**
      * GET /api/transactions/user/{userId}/monthly
-     * Get this month's transactions for a user
      */
     @GetMapping("/user/{userId}/monthly")
-    public ResponseEntity<List<TransactionDTO>> getUserMonthlyTransactions(@PathVariable Long userId) {
+    public ResponseEntity<?> getUserMonthlyTransactions(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        
+        if (principal != null && !principal.getId().equals(userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", "Access denied: cannot access another user's transactions"));
+        }
+
         return ResponseEntity.ok(transactionService.getMonthlyTransactions(userId));
     }
 }
