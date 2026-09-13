@@ -115,9 +115,14 @@ public class BudgetService {
 		LocalDateTime now = LocalDateTime.now();
 		LocalDateTime allTimeStart = LocalDateTime.of(2000, 1, 1, 0, 0);
 
-		BigDecimal dailySpent = transactionRepository.sumExpensesForUserBetween(userId, dayStart, now);
-		BigDecimal monthlySpent = transactionRepository.sumExpensesForUserBetween(userId, monthStart, now);
-		BigDecimal totalSpent = transactionRepository.sumExpensesForUserBetween(userId, allTimeStart, now);
+		BigDecimal rawDaily = transactionRepository.sumExpensesForUserBetween(userId, dayStart, now);
+		BigDecimal dailySpent = rawDaily != null ? rawDaily : BigDecimal.ZERO;
+
+		BigDecimal rawMonthly = transactionRepository.sumExpensesForUserBetween(userId, monthStart, now);
+		BigDecimal monthlySpent = rawMonthly != null ? rawMonthly : BigDecimal.ZERO;
+
+		BigDecimal rawTotal = transactionRepository.sumExpensesForUserBetween(userId, allTimeStart, now);
+		BigDecimal totalSpent = rawTotal != null ? rawTotal : BigDecimal.ZERO;
 
 		BigDecimal remaining = budget.getTotalBudget().subtract(totalSpent);
 		if (remaining.compareTo(BigDecimal.ZERO) < 0) {

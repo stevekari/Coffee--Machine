@@ -29,23 +29,23 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     @Query("SELECT t FROM Transaction t WHERE t.dateTime >= :start ORDER BY t.dateTime DESC")
     List<Transaction> findRecentTransactions(@Param("start") LocalDateTime start);
 
-    @Query("SELECT COALESCE(SUM(t.amount), 0) " +
+    @Query("SELECT SUM(t.amount) " +
             "FROM Transaction t " +
-            "WHERE t.type = 'EXPENSE' " +
+            "WHERE t.type = com.steve.budget.model.Transaction.TransactionType.EXPENSE " +
             "AND t.dateTime BETWEEN :start AND :end")
     BigDecimal sumExpensesBetween(
             @Param("start") LocalDateTime start,
             @Param("end")   LocalDateTime end
     );
 
-    @Query("SELECT COALESCE(SUM(t.amount), 0) " +
+    @Query("SELECT SUM(t.amount) " +
             "FROM Transaction t " +
             "WHERE t.user.id = :userId " +
-            "AND t.type = 'EXPENSE' " +
+            "AND t.type = com.steve.budget.model.Transaction.TransactionType.EXPENSE " +
             "AND t.dateTime BETWEEN :start AND :end")
     BigDecimal sumExpensesForUserBetween(
             @Param("userId") Long userId,
             @Param("start") LocalDateTime start,
             @Param("end")   LocalDateTime end
     );
-}
+}

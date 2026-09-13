@@ -14,13 +14,13 @@ RUN npm run build
 
 # Stage 2: Build Backend Spring Boot with embedded Frontend Assets
 FROM maven:3.9.9-eclipse-temurin-17-alpine AS backend-build
-WORKDIR /workspace
+WORKDIR /workspace/backend
 
-COPY backend/pom.xml ./backend/pom.xml
-COPY backend/src ./backend/src
-COPY --from=frontend-build /workspace/frontend/dist ./backend/src/main/resources/static
+COPY backend/pom.xml .
+COPY backend/src ./src
+COPY --from=frontend-build /workspace/frontend/dist ./src/main/resources/static
 
-RUN mvn -f /workspace/backend/pom.xml clean package -DskipTests
+RUN mvn clean package -DskipTests -Dmaven.test.skip=true
 
 # Stage 3: Production Runtime Container with Java 17 JRE
 FROM eclipse-temurin:17-jre-alpine
@@ -29,7 +29,7 @@ WORKDIR /app
 # Ensure storage directory for persistent H2 database
 RUN mkdir -p /app/data
 
-COPY --from=backend-build /workspace/backend/target/*.jar /app/app.jar
+COPY --from=backend-build /workspace/backend/target/app.jar /app/app.jar
 
 ENV PORT=8080
 EXPOSE 8080
