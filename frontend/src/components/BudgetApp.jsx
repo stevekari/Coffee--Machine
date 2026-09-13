@@ -31,6 +31,12 @@ import NotificationCenter from "./NotificationCenter";
 import AnalyticsCharts from "./AnalyticsCharts";
 import ExportReportModal from "./ExportReportModal";
 
+// Safe number formatter helper
+const fmt = (num, decimals = 2) => {
+  const n = Number(num);
+  return isNaN(n) ? "0.00" : n.toFixed(decimals);
+};
+
 export default function BudgetApp({ userId, username, onLogout }) {
   const { language, t, setShowLanguagePicker } = useLanguage();
 
@@ -119,7 +125,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
   const loadTransactions = useCallback(async () => {
     try {
       const data = await getUserTransactions(userId);
-      setTransactions(data || []);
+      setTransactions(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Error loading transactions:", err);
     }
@@ -155,7 +161,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
       }
       try {
         const data = await getUserTransactions(userId);
-        if (isMounted) setTransactions(data || []);
+        if (isMounted) setTransactions(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error("Error loading transactions:", err);
         if (err.message && err.message.toLowerCase().includes("user not found")) {
@@ -186,22 +192,27 @@ export default function BudgetApp({ userId, username, onLogout }) {
 
   const totalSpent = txList
     .filter((t) => t && t.type === "EXPENSE")
-    .reduce((s, t) => s + parseFloat(t.amount || 0), 0);
+    .reduce((s, t) => s + (parseFloat(t.amount) || 0), 0) || 0;
+
   const totalIncome = txList
     .filter((t) => t && t.type === "INCOME")
-    .reduce((s, t) => s + parseFloat(t.amount || 0), 0);
+    .reduce((s, t) => s + (parseFloat(t.amount) || 0), 0) || 0;
 
-  const budgetAmount = localBudget ?? (budget?.totalBudget ?? 0);
+  const budgetAmount = Number(localBudget ?? (budget?.totalBudget ?? 0)) || 0;
   const dailyLimitAmount =
-    localDailyLimit ??
-    (budget?.dailyLimit ?? (budgetAmount > 0 ? Math.round(budgetAmount / 30) : 50));
+    Number(localDailyLimit ?? (budget?.dailyLimit ?? (budgetAmount > 0 ? Math.round(budgetAmount / 30) : 50))) || 0;
   const monthlyLimitAmount = budgetAmount;
 
   const getDailySpending = () => {
     const today = new Date();
     return txList
-      .filter((t) => t && t.type === "EXPENSE" && new Date(t.dateTime || t.date || Date.now()).toDateString() === today.toDateString())
-      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+      .filter(
+        (t) =>
+          t &&
+          t.type === "EXPENSE" &&
+          new Date(t.dateTime || t.date || now).toDateString() === today.toDateString()
+      )
+      .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0) || 0;
   };
 
   const getMonthlySpending = () => {
@@ -209,14 +220,14 @@ export default function BudgetApp({ userId, username, onLogout }) {
     return txList
       .filter((t) => {
         if (!t) return false;
-        const txDate = new Date(t.dateTime || t.date || Date.now());
+        const txDate = new Date(t.dateTime || t.date || now);
         return (
           t.type === "EXPENSE" &&
           txDate.getMonth() === today.getMonth() &&
           txDate.getFullYear() === today.getFullYear()
         );
       })
-      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+      .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0) || 0;
   };
 
   const dailySpent = getDailySpending();
@@ -442,9 +453,10 @@ export default function BudgetApp({ userId, username, onLogout }) {
   // Recent filters for sidebar & transactions list
   const getRecentTransactions = (period) => {
     const today = new Date();
-    return transactions
+    return txList
       .filter((t) => {
-        const txDate = new Date(t.dateTime);
+        if (!t) return false;
+        const txDate = new Date(t.dateTime || t.date || now);
         if (period === "daily") {
           return txDate.toDateString() === today.toDateString();
         } else if (period === "weekly") {
@@ -458,11 +470,11 @@ export default function BudgetApp({ userId, username, onLogout }) {
         }
         return true;
       })
-      .sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime));
+      .sort((a, b) => new Date(b.dateTime || b.date || 0) - new Date(a.dateTime || a.date || 0));
   };
 
   const filteredTransactions =
-    tabMode === "all" ? transactions : getRecentTransactions(tabMode);
+    tabMode === "all" ? txList : getRecentTransactions(tabMode);
 
   // ── RENDER ────────────────────────────────────────────────────────────────
   return (
@@ -501,7 +513,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
               step="1"
               value={settingsBudget}
               onChange={(e) => setSettingsBudget(e.target.value)}
-              placeholder={`${t("current")}: €${budgetAmount > 0 ? budgetAmount.toFixed(2) : t("notSet")}`}
+              placeholder={`${t("current")}: €${budgetAmount > 0 ? fmt(budgetAmount) : t("notSet")}`}
               style={{ marginBottom: 14 }}
             />
 
@@ -513,7 +525,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
               step="1"
               value={settingsDaily}
               onChange={(e) => setSettingsDaily(e.target.value)}
-              placeholder={`${t("current")}: €${dailyLimitAmount.toFixed(2)}`}
+              placeholder={`${t("current")}: €${fmt(dailyLimitAmount)}`}
               style={{ marginBottom: 20 }}
             />
 
@@ -588,7 +600,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
         budgetAmount={budgetAmount}
         totalSpent={monthlySpent}
         totalIncome={totalIncome}
-        transactions={transactions}
+        transactions={txList}
       />
 
       {/* Mobile Drawer Backdrop */}
@@ -693,14 +705,14 @@ export default function BudgetApp({ userId, username, onLogout }) {
                   <div>
                     <p className="sidebar-transaction-name">✦ {tx.name}</p>
                     <p className="sidebar-transaction-date">
-                      {new Date(tx.dateTime).toLocaleTimeString(locale, {
+                      {new Date(tx.dateTime || tx.date || now).toLocaleTimeString(locale, {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
                     </p>
                   </div>
                   <p className="sidebar-transaction-amount">
-                    {tx.type === "EXPENSE" ? "-" : "+"}€{parseFloat(tx.amount).toFixed(2)}
+                    {tx.type === "EXPENSE" ? "-" : "+"}€{fmt(tx.amount)}
                   </p>
                 </div>
               ))
@@ -722,14 +734,14 @@ export default function BudgetApp({ userId, username, onLogout }) {
                   <div>
                     <p className="sidebar-transaction-name">✦ {tx.name}</p>
                     <p className="sidebar-transaction-date">
-                      {new Date(tx.dateTime).toLocaleDateString(locale, {
+                      {new Date(tx.dateTime || tx.date || now).toLocaleDateString(locale, {
                         month: "short",
                         day: "numeric",
                       })}
                     </p>
                   </div>
                   <p className="sidebar-transaction-amount">
-                    {tx.type === "EXPENSE" ? "-" : "+"}€{parseFloat(tx.amount).toFixed(2)}
+                    {tx.type === "EXPENSE" ? "-" : "+"}€{fmt(tx.amount)}
                   </p>
                 </div>
               ))
@@ -889,7 +901,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
             onClick={() => setCurrentView("coach")}
             title="Dynamic spending allowance for remaining days"
           >
-            💰 €{allowance.dailyAllowance}/day {t("left") || "left"}
+            💰 €{fmt(allowance.dailyAllowance)}/day {t("left") || "left"}
           </button>
 
           {/* Action: Receipt Scanner */}
@@ -1007,26 +1019,26 @@ export default function BudgetApp({ userId, username, onLogout }) {
               <div className="gauge-stats" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
                 <div>
                   <p className="gauge-stat-label">{t("total")}</p>
-                  <p className="gauge-stat-value total">€{budgetAmount.toFixed(2)}</p>
+                  <p className="gauge-stat-value total">€{fmt(budgetAmount)}</p>
                 </div>
                 <div>
                   <p className="gauge-stat-label">{t("spent")}</p>
-                  <p className="gauge-stat-value spent">€{totalSpent.toFixed(2)}</p>
+                  <p className="gauge-stat-value spent">€{fmt(totalSpent)}</p>
                 </div>
                 <div>
                   <p className="gauge-stat-label">{t("income")}</p>
-                  <p className="gauge-stat-value safe">€{totalIncome.toFixed(2)}</p>
+                  <p className="gauge-stat-value safe">€{fmt(totalIncome)}</p>
                 </div>
                 <div>
                   <p className="gauge-stat-label">{t("remaining")}</p>
                   <p className={`gauge-stat-value ${remaining >= 0 ? "safe" : "danger"}`}>
-                    €{Math.max(0, remaining).toFixed(2)}
+                    €{fmt(Math.max(0, remaining))}
                   </p>
                 </div>
               </div>
 
               <h2 className="gauge-total-label bs-total-budget-title">
-                {t("totalBudget")}: €{budgetAmount.toFixed(2)}
+                {t("totalBudget")}: €{fmt(budgetAmount)}
               </h2>
             </div>
 
@@ -1133,7 +1145,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
               <div className="chart-header">
                 <h3 className="chart-title">{t("dailyBudget")}</h3>
                 <p className="chart-subtitle">
-                  {t("today")}: €{dailySpent.toFixed(2)} / {t("limit")} €{dailyLimitAmount.toFixed(2)}
+                  {t("today")}: €{fmt(dailySpent)} / {t("limit")} €{fmt(dailyLimitAmount)}
                 </p>
               </div>
 
@@ -1141,12 +1153,13 @@ export default function BudgetApp({ userId, username, onLogout }) {
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, i) => {
                   const dayDate = new Date();
                   dayDate.setDate(dayDate.getDate() - (dayDate.getDay() - i));
-                  const daySpentVal = transactions
+                  const daySpentVal = txList
                     .filter((t) => {
-                      const txDate = new Date(t.dateTime);
+                      if (!t) return false;
+                      const txDate = new Date(t.dateTime || t.date || now);
                       return t.type === "EXPENSE" && txDate.toDateString() === dayDate.toDateString();
                     })
-                    .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+                    .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
 
                   const isToday = new Date().toDateString() === dayDate.toDateString();
                   const isOverLimit = daySpentVal > dailyLimitAmount;
@@ -1164,14 +1177,14 @@ export default function BudgetApp({ userId, username, onLogout }) {
                           style={{ height: `${fillPct}%` }}
                         />
                       </div>
-                      <p className="bar-amount">€{daySpentVal.toFixed(2)}</p>
+                      <p className="bar-amount">€{fmt(daySpentVal)}</p>
                     </div>
                   );
                 })}
               </div>
 
               <div className="chart-caption">
-                ── {t("dailyLimit")} €{dailyLimitAmount.toFixed(2)}
+                ── {t("dailyLimit")} €{fmt(dailyLimitAmount)}
               </div>
             </div>
 
@@ -1180,12 +1193,12 @@ export default function BudgetApp({ userId, username, onLogout }) {
               <div className="chart-header">
                 <h3 className="chart-title">{t("monthlyBudgetTitle")}</h3>
                 <p className="chart-subtitle">
-                  {t("thisMonth")}: €{monthlySpent.toFixed(2)}
+                  {t("thisMonth")}: €{fmt(monthlySpent)}
                 </p>
               </div>
 
               <p className="monthly-caption">
-                {t("budgetCap")} — €{monthlyLimitAmount.toFixed(2)}/{t("perMonth")}
+                {t("budgetCap")} — €{fmt(monthlyLimitAmount)}/{t("perMonth")}
               </p>
 
               <div className="bars-grid-12">
@@ -1195,16 +1208,17 @@ export default function BudgetApp({ userId, username, onLogout }) {
                     const nowInstance = new Date();
                     const isCurrentMonth = monthNum === nowInstance.getMonth();
 
-                    const monthSpentVal = transactions
+                    const monthSpentVal = txList
                       .filter((t) => {
-                        const txDate = new Date(t.dateTime);
+                        if (!t) return false;
+                        const txDate = new Date(t.dateTime || t.date || now);
                         return (
                           t.type === "EXPENSE" &&
                           txDate.getMonth() === monthNum &&
                           txDate.getFullYear() === nowInstance.getFullYear()
                         );
                       })
-                      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+                      .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
 
                     const isOverLimit = monthSpentVal > monthlyLimitAmount;
                     const fillPct = Math.min(
@@ -1223,7 +1237,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
                             style={{ height: `${fillPct}%` }}
                           />
                         </div>
-                        <p className="bar-amount small">€{monthSpentVal.toFixed(0)}</p>
+                        <p className="bar-amount small">€{fmt(monthSpentVal, 0)}</p>
                       </div>
                     );
                   }
@@ -1260,20 +1274,22 @@ export default function BudgetApp({ userId, username, onLogout }) {
                   <p className="tx-summary-label">{t("expense")}</p>
                   <p className="tx-summary-value expense">
                     €
-                    {filteredTransactions
-                      .filter((t) => t.type === "EXPENSE")
-                      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
-                      .toFixed(2)}
+                    {fmt(
+                      filteredTransactions
+                        .filter((t) => t && t.type === "EXPENSE")
+                        .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0)
+                    )}
                   </p>
                 </div>
                 <div>
                   <p className="tx-summary-label">{t("income")}</p>
                   <p className="tx-summary-value income">
                     €
-                    {filteredTransactions
-                      .filter((t) => t.type === "INCOME")
-                      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
-                      .toFixed(2)}
+                    {fmt(
+                      filteredTransactions
+                        .filter((t) => t && t.type === "INCOME")
+                        .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0)
+                    )}
                   </p>
                 </div>
                 <div>
@@ -1281,24 +1297,24 @@ export default function BudgetApp({ userId, username, onLogout }) {
                   <p
                     className={`tx-summary-value ${
                       filteredTransactions
-                        .filter((t) => t.type === "INCOME")
-                        .reduce((s, t) => s + parseFloat(t.amount || 0), 0) >=
+                        .filter((t) => t && t.type === "INCOME")
+                        .reduce((s, t) => s + (parseFloat(t.amount) || 0), 0) >=
                       filteredTransactions
-                        .filter((t) => t.type === "EXPENSE")
-                        .reduce((s, t) => s + parseFloat(t.amount || 0), 0)
+                        .filter((t) => t && t.type === "EXPENSE")
+                        .reduce((s, t) => s + (parseFloat(t.amount) || 0), 0)
                         ? "net-neg"
                         : "net-pos"
                     }`}
                   >
                     €
-                    {(
+                    {fmt(
                       filteredTransactions
-                        .filter((t) => t.type === "INCOME")
-                        .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0) -
+                        .filter((t) => t && t.type === "INCOME")
+                        .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0) -
                       filteredTransactions
-                        .filter((t) => t.type === "EXPENSE")
-                        .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
-                    ).toFixed(2)}
+                        .filter((t) => t && t.type === "EXPENSE")
+                        .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0)
+                    )}
                   </p>
                 </div>
               </div>
@@ -1404,7 +1420,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
                               {tx.type === "EXPENSE" ? "💸" : "💵"} {tx.name}
                             </p>
                             <p className="tx-date">
-                              {new Date(tx.dateTime).toLocaleDateString(locale, {
+                              {new Date(tx.dateTime || tx.date || now).toLocaleDateString(locale, {
                                 month: "short",
                                 day: "numeric",
                                 hour: "2-digit",
@@ -1421,7 +1437,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
                               }`}
                             >
                               {tx.type === "EXPENSE" ? "-" : "+"}€
-                              {parseFloat(tx.amount).toFixed(2)}
+                              {fmt(tx.amount)}
                             </p>
                             <button
                               type="button"
@@ -1461,12 +1477,12 @@ export default function BudgetApp({ userId, username, onLogout }) {
 
         {/* ── VIEW 2: ANALYTICS & CATEGORIES ──────────────────────── */}
         {currentView === "analytics" && (
-          <AnalyticsCharts transactions={transactions} budgetAmount={budgetAmount} />
+          <AnalyticsCharts transactions={txList} budgetAmount={budgetAmount} />
         )}
 
         {/* ── VIEW 3: SPENDING CALENDAR ───────────────────────────── */}
         {currentView === "calendar" && (
-          <SpendingCalendar transactions={transactions} dailyLimit={dailyLimitAmount} />
+          <SpendingCalendar transactions={txList} dailyLimit={dailyLimitAmount} />
         )}
 
         {/* ── VIEW 4: SAVINGS GOALS ───────────────────────────────── */}
@@ -1481,7 +1497,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
         {/* ── VIEW 5: BUDGET COACH ────────────────────────────────── */}
         {currentView === "coach" && (
           <BudgetCoach
-            transactions={transactions}
+            transactions={txList}
             budgetAmount={budgetAmount}
             dailyLimit={dailyLimitAmount}
             username={displayName}

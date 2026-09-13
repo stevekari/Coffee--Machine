@@ -52,7 +52,7 @@ export default function SpendingCalendar({
             📅 {t("spendingCalendarTitle")}
           </h3>
           <p style={{ fontSize: 12, color: "rgba(255,255,255,0.6)", margin: "4px 0 0" }}>
-            {monthName} {year} · Daily limit: €{dailyLimit.toFixed(2)}
+            {monthName} {year} · Daily limit: €{(Number(dailyLimit) || 0).toFixed(2)}
           </p>
         </div>
 
