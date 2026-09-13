@@ -5566,3 +5566,393 @@ select.form-input,
 .password-toggle-btn:active {
   transform: translateY(-50%) scale(0.95);
 }
+
+/* ════════════════════════════════════════════════════════════════
+   IOS-STYLE 3-COLUMN WHEEL DATE PICKER
+   ════════════════════════════════════════════════════════════════ */
+
+.wheel-date-picker-container {
+  width: 100%;
+  position: relative;
+  margin-bottom: 4px;
+}
+
+.wheel-date-picker-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.wheel-date-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 42px;
+  padding: 0 14px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+}
+
+.wheel-date-trigger:hover {
+  border-color: #f97316;
+  background: rgba(15, 23, 42, 0.85);
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.2);
+}
+
+.wheel-date-trigger--open {
+  border-color: #f97316;
+  background: rgba(15, 23, 42, 0.95);
+  box-shadow: 0 0 16px rgba(249, 115, 22, 0.3);
+}
+
+.wheel-date-trigger-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wheel-date-trigger-icon {
+  font-size: 16px;
+}
+
+.wheel-date-trigger-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #f8fafc;
+}
+
+.wheel-date-trigger-text strong {
+  color: #f97316;
+  font-weight: 700;
+}
+
+.wheel-date-trigger-arrow {
+  font-size: 10px;
+  color: #f97316;
+  transition: transform 0.2s ease;
+}
+
+.wheel-picker-popup {
+  margin-top: 8px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
+  padding: 14px 16px 16px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px);
+  animation: fadeInScale 0.2s ease-out;
+  position: relative;
+  z-index: 100;
+}
+
+.wheel-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.wheel-picker-quick-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wheel-quick-btn {
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.wheel-quick-btn:hover {
+  background: rgba(249, 115, 22, 0.2);
+  color: #f97316;
+  border-color: #f97316;
+}
+
+.wheel-done-btn {
+  padding: 6px 16px;
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(234, 88, 12, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wheel-done-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.5);
+}
+
+.wheel-picker-body {
+  position: relative;
+  height: 220px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+/* Center selection pill lens - matches iOS screenshot */
+.wheel-selection-lens {
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  right: 6px;
+  height: 44px;
+  transform: translateY(-50%);
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* Top & Bottom Cylinder Gradient Masks */
+.wheel-fade-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 75px;
+  background: linear-gradient(to bottom, rgba(15, 23, 42, 0.95) 0%, rgba(15, 23, 42, 0.6) 50%, transparent 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.wheel-fade-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 75px;
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.95) 0%, rgba(15, 23, 42, 0.6) 50%, transparent 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.wheel-columns-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  z-index: 0;
+}
+
+.wheel-column {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  text-align: center;
+}
+
+.wheel-column-scroll {
+  height: 100%;
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.wheel-column-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel-spacer {
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.wheel-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  scroll-snap-align: center;
+  cursor: pointer;
+  font-size: 17px;
+  font-weight: 600;
+  color: #94a3b8;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s;
+  user-select: none;
+}
+
+.wheel-item--selected {
+  color: #ffffff !important;
+  font-size: 21px !important;
+  font-weight: 800 !important;
+  text-shadow: 0 0 12px rgba(255, 255, 255, 0.3);
+}
+
+.wheel-text-day {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+
+.wheel-text-month {
+  letter-spacing: -0.3px;
+}
+
+.wheel-text-year {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+
+/* Light Mode Styling for Wheel Date Picker */
+.app-theme--light .wheel-date-picker-label {
+  color: #64748b;
+}
+
+.app-theme--light .wheel-date-trigger {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app-theme--light .wheel-date-trigger-text {
+  color: #0f172a;
+}
+
+.app-theme--light .wheel-date-trigger:hover {
+  border-color: #ea580c;
+  background: #fff7ed;
+  box-shadow: 0 0 14px rgba(234, 88, 12, 0.15);
+}
+
+.app-theme--light .wheel-date-trigger--open {
+  border-color: #ea580c;
+  background: #fff7ed;
+}
+
+.app-theme--light .wheel-picker-popup {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+}
+
+.app-theme--light .wheel-quick-btn {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #475569;
+}
+
+.app-theme--light .wheel-quick-btn:hover {
+  background: #fff7ed;
+  color: #ea580c;
+  border-color: #ea580c;
+}
+
+.app-theme--light .wheel-picker-body {
+  background: #f8fafc;
+}
+
+.app-theme--light .wheel-selection-lens {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+}
+
+.app-theme--light .wheel-fade-top {
+  background: linear-gradient(to bottom, #ffffff 0%, rgba(255, 255, 255, 0.6) 60%, transparent 100%);
+}
+
+.app-theme--light .wheel-fade-bottom {
+  background: linear-gradient(to top, #ffffff 0%, rgba(255, 255, 255, 0.6) 60%, transparent 100%);
+}
+
+.app-theme--light .wheel-item {
+  color: #64748b;
+}
+
+.app-theme--light .wheel-item--selected {
+  color: #0f172a !important;
+  text-shadow: none;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   TOP NAVBAR LOGOUT BUTTON
+   ════════════════════════════════════════════════════════════════ */
+
+.top-nav-logout-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 12px;
+  color: #fca5a5;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+  backdrop-filter: blur(8px);
+}
+
+.top-nav-logout-btn:hover {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: #ef4444;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
+  transform: translateY(-1px);
+}
+
+.top-nav-logout-btn:active {
+  transform: translateY(0);
+}
+
+.mobile-logout-btn {
+  background: rgba(239, 68, 68, 0.15) !important;
+  border-color: rgba(239, 68, 68, 0.35) !important;
+  color: #fca5a5 !important;
+}
+
+.mobile-logout-btn:hover {
+  background: rgba(239, 68, 68, 0.3) !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+}
+
+/* Light mode for Top Navbar Logout */
+.app-theme--light .top-nav-logout-btn {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
+.app-theme--light .top-nav-logout-btn:hover {
+  background: #fee2e2;
+  border-color: #ef4444;
+  color: #b91c1c;
+  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.18);
+}
+
+.app-theme--light .mobile-logout-btn {
+  background: #fef2f2 !important;
+  border-color: #fecaca !important;
+  color: #dc2626 !important;
+}

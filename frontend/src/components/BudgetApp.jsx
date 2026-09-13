@@ -38,6 +38,7 @@ import AnalyticsCharts from "./AnalyticsCharts";
 import MonthlyComparison from "./MonthlyComparison";
 import ExportReportModal from "./ExportReportModal";
 import AnimatedNumber from "./AnimatedNumber";
+import WheelDatePicker from "./WheelDatePicker";
 
 // Safe number formatter helper
 const fmt = (num, decimals = 2) => {
@@ -260,10 +261,6 @@ export default function BudgetApp({ userId, username, onLogout }) {
     month: "short",
     year: "numeric",
   });
-
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const yDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  const yesterdayStr = `${yDate.getFullYear()}-${String(yDate.getMonth() + 1).padStart(2, "0")}-${String(yDate.getDate()).padStart(2, "0")}`;
 
   // Gamification & AI Coach metrics
   const streakInfo = calculateStreak(txList);
@@ -902,6 +899,15 @@ export default function BudgetApp({ userId, username, onLogout }) {
             >
               ⚙️
             </button>
+            <button
+              type="button"
+              className="mobile-icon-btn mobile-logout-btn"
+              onClick={handleLogout}
+              title={t("logout") || "Logout"}
+              aria-label={t("logout") || "Logout"}
+            >
+              🚪
+            </button>
           </div>
         </div>
 
@@ -971,6 +977,15 @@ export default function BudgetApp({ userId, username, onLogout }) {
             <div style={{ minWidth: 120 }}>
               <ThemeToggle />
             </div>
+
+            <button
+              type="button"
+              className="top-nav-logout-btn"
+              onClick={handleLogout}
+              title={t("logout") || "Logout"}
+            >
+              🚪 <span>{t("logout") || "Logout"}</span>
+            </button>
           </div>
         </div>
 
@@ -1346,30 +1361,10 @@ export default function BudgetApp({ userId, username, onLogout }) {
                     <option value="INCOME">💵 {t("incomeType")}</option>
                   </select>
                   <div className="date-input-field-wrap">
-                    <input
-                      className="form-input form-input--date"
-                      type="date"
+                    <WheelDatePicker
                       value={formData.date}
-                      onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                      onChange={(newDate) => setFormData({ ...formData, date: newDate })}
                     />
-                    <div className="date-quick-chips">
-                      <button
-                        type="button"
-                        className={`date-chip ${formData.date === todayStr ? "active" : ""}`}
-                        onClick={() => setFormData({ ...formData, date: todayStr })}
-                        title="Select Today"
-                      >
-                        📅 {t("today") || "Today"}
-                      </button>
-                      <button
-                        type="button"
-                        className={`date-chip ${formData.date === yesterdayStr ? "active" : ""}`}
-                        onClick={() => setFormData({ ...formData, date: yesterdayStr })}
-                        title="Select Yesterday"
-                      >
-                        ◀ {t("yesterday") || "Yesterday"}
-                      </button>
-                    </div>
                   </div>
                 </div>
 

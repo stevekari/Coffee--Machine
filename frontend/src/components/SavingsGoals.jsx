@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLanguage } from "../LanguageContext";
+import WheelDatePicker from "./WheelDatePicker";
 
 export default function SavingsGoals({
   userId,
@@ -202,14 +203,13 @@ export default function SavingsGoals({
                 style={{ marginBottom: 12 }}
               />
 
-              <label className="auth-label">{t("targetDate")}</label>
-              <input
-                className="bs-form-input"
-                type="date"
-                value={form.targetDate}
-                onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
-                style={{ marginBottom: 14 }}
-              />
+              <div style={{ marginBottom: 14 }}>
+                <WheelDatePicker
+                  label={t("targetDate")}
+                  value={form.targetDate}
+                  onChange={(newDate) => setForm({ ...form, targetDate: newDate })}
+                />
+              </div>
 
               <label className="auth-label">Choose Icon</label>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 20 }}>
