@@ -138,3 +138,4 @@ export function calculateBurnRate(transactions = [], monthlyBudget = 0) {
     isLikelyToExceed: analysis.isLikelyToExceed,
   };
 }
+

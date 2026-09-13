@@ -138,3 +138,4 @@ export function printFinancialReport({
   printWindow.document.write(html);
   printWindow.document.close();
 }
+

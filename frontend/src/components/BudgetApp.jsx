@@ -148,12 +148,20 @@ export default function BudgetApp({ userId, username, onLogout }) {
         if (isMounted && budgets && budgets.length > 0) setBudget(budgets[0]);
       } catch (err) {
         console.error("Error loading budget:", err);
+        if (err.message && err.message.toLowerCase().includes("user not found")) {
+          onLogout();
+          return;
+        }
       }
       try {
         const data = await getUserTransactions(userId);
         if (isMounted) setTransactions(data || []);
       } catch (err) {
         console.error("Error loading transactions:", err);
+        if (err.message && err.message.toLowerCase().includes("user not found")) {
+          onLogout();
+          return;
+        }
       }
       if (isMounted) {
         const list = loadNotifications(userId);
@@ -167,7 +175,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
     return () => {
       isMounted = false;
     };
-  }, [userId]);
+  }, [userId, onLogout]);
 
   useEffect(() => {
     if (editingName && nameInputRef.current) nameInputRef.current.focus();

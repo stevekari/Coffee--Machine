@@ -2095,9 +2095,17 @@ input::placeholder {
   display: block;
 }
 
-.coach-stat-val.danger { color: #ef4444; }
-.coach-stat-val.safe { color: #22c55e; }
-.coach-stat-val.dynamic { color: #f97316; }
+.coach-stat-val.danger {
+  color: #ef4444;
+}
+
+.coach-stat-val.safe {
+  color: #22c55e;
+}
+
+.coach-stat-val.dynamic {
+  color: #f97316;
+}
 
 .coach-tip-card {
   padding: 14px;
@@ -2237,8 +2245,13 @@ input::placeholder {
 }
 
 @keyframes scanMove {
-  from { transform: translateY(-30px); }
-  to { transform: translateY(30px); }
+  from {
+    transform: translateY(-30px);
+  }
+
+  to {
+    transform: translateY(30px);
+  }
 }
 
 .scanned-result-card {
@@ -2865,4 +2878,4 @@ input::placeholder {
 
 .app-theme--light .empty-state-text {
   color: #64748b !important;
-}
+}

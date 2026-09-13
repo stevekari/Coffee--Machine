@@ -162,3 +162,4 @@ export function evaluateBadges(userId, { transactions = [], goals = [], scannedC
 
   return badgeStatus;
 }
+

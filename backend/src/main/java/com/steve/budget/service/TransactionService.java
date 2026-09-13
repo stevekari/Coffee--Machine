@@ -93,8 +93,9 @@ public class TransactionService {
      * Get all transactions for a specific user
      */
     public List<TransactionDTO> getUserTransactions(Long userId) {
-        userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
+        if (userId == null || !userRepository.existsById(userId)) {
+            return List.of();
+        }
 
         return transactionRepository.findByUser_IdOrderByDateTimeDesc(userId)
                 .stream()
@@ -106,8 +107,9 @@ public class TransactionService {
      * Get today's transactions for a user
      */
     public List<TransactionDTO> getDailyTransactions(Long userId) {
-        userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
+        if (userId == null || !userRepository.existsById(userId)) {
+            return List.of();
+        }
 
         LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
         LocalDateTime endOfDay = startOfDay.plusDays(1);
@@ -122,8 +124,9 @@ public class TransactionService {
      * Get last 7 days transactions for a user
      */
     public List<TransactionDTO> getWeeklyTransactions(Long userId) {
-        userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
+        if (userId == null || !userRepository.existsById(userId)) {
+            return List.of();
+        }
 
         LocalDateTime start = LocalDateTime.now().minusDays(7);
         LocalDateTime end = LocalDateTime.now();
@@ -138,8 +141,9 @@ public class TransactionService {
      * Get this month's transactions for a user
      */
     public List<TransactionDTO> getMonthlyTransactions(Long userId) {
-        userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
+        if (userId == null || !userRepository.existsById(userId)) {
+            return List.of();
+        }
 
         LocalDateTime start = LocalDate.now().withDayOfMonth(1).atStartOfDay();
         LocalDateTime end = LocalDateTime.now();

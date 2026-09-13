@@ -82,19 +82,24 @@ public class BudgetService {
 	 * Get all budgets for a user.
 	 */
 	public List<Budget> getUserBudgets(Long userId) {
-		User user = userRepository.findById(userId)
-				.orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
-		return budgetRepository.findByUser(user);
+		if (userId == null) {
+			return List.of();
+		}
+		return userRepository.findById(userId)
+				.map(budgetRepository::findByUser)
+				.orElse(List.of());
 	}
 
 	/**
 	 * Get the most recent budget for a user.
 	 */
 	public Budget getUserActiveBudget(Long userId) {
-		User user = userRepository.findById(userId)
-				.orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
-		return budgetRepository.findFirstByUserOrderByCreatedAtDesc(user)
-				.orElseThrow(() -> new RuntimeException("No budget found for user with ID: " + userId));
+		if (userId == null) {
+			return null;
+		}
+		return userRepository.findById(userId)
+				.flatMap(budgetRepository::findFirstByUserOrderByCreatedAtDesc)
+				.orElse(null);
 	}
 
 	/**

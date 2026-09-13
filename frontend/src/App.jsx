@@ -29,11 +29,24 @@ function AppContent() {
       if (currentUser?.id) {
         try {
           const budgets = await getUserBudgets(currentUser.id);
-          if (isMounted && budgets && budgets.length > 0) {
-            setHasBudget(true);
+          if (isMounted) {
+            if (budgets && budgets.length > 0) {
+              setHasBudget(true);
+            } else {
+              setHasBudget(false);
+            }
           }
         } catch (err) {
-          console.error("Error checking budget:", err);
+          console.warn("Session check:", err.message);
+          // If stored user ID does not exist in backend database (e.g. database reset/restarted), clear stale session
+          if (err.message && err.message.toLowerCase().includes("user not found")) {
+            localStorage.removeItem("userId");
+            localStorage.removeItem("username");
+            if (isMounted) {
+              setCurrentUser(null);
+              setHasBudget(false);
+            }
+          }
         }
       }
       if (isMounted) {

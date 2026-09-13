@@ -76,6 +76,11 @@ export default function BudgetSetup({ userId, username, onBudgetCreated, onLogou
       }
     } catch (err) {
       console.error("Failed to create budget:", err);
+      if (err.message && err.message.toLowerCase().includes("user not found")) {
+        alert("Your session has expired or user was reset. Please log in or register again.");
+        if (onLogout) onLogout();
+        return;
+      }
       setError(err.message || "Failed to save budget. Please check server connection.");
     } finally {
       setLoading(false);
