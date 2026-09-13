@@ -118,6 +118,29 @@ body {
   color: #c2410c !important;
 }
 
+.app-theme--light .auth-language-pills {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.app-theme--light .auth-lang-btn {
+  color: #475569 !important;
+}
+
+.app-theme--light .auth-lang-btn:hover {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+.app-theme--light .auth-lang-btn--active {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;
+  color: #ffffff !important;
+}
+
+.app-theme--light .auth-lang-modal-trigger {
+  color: #c2410c !important;
+}
+
 /* ── Light Mode Page & Cards ────────────────────────────────────────────── */
 .app-theme--light .ba-page,
 .app-theme--light .budget-app,

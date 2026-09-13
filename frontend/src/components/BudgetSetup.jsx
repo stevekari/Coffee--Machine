@@ -11,7 +11,7 @@ import { createOrUpdateBudget } from "../dataApi";
  * saves it to the backend database, and transitions to the main dashboard.
  */
 export default function BudgetSetup({ userId, username, onBudgetCreated, onLogout }) {
-  const { t } = useLanguage();
+  const { language, setLanguage, t, languageOptions, setShowLanguagePicker } = useLanguage();
 
   const [name, setName] = useState(() => {
     return localStorage.getItem(`budgetUser_name_${userId}`) || username || "Monthly Budget";
@@ -107,13 +107,42 @@ export default function BudgetSetup({ userId, username, onBudgetCreated, onLogou
         </div>
 
         {/* Title */}
-        <div style={{ textAlign: "center", marginBottom: 24 }}>
+        <div style={{ textAlign: "center", marginBottom: 20 }}>
           <h1 className="main-title" style={{ fontSize: 24, marginBottom: 6 }}>
             {t("setBudget")}
           </h1>
           <p className="sub-title">
-            {t("welcomeBack")}, <strong style={{ color: "#f97316" }}>{username}</strong>! {t("chooseLanguageHint")}
+            {t("welcomeBack")}, <strong style={{ color: "#f97316" }}>{username}</strong>!
           </p>
+
+          {/* Language Selector Bar */}
+          <div className="auth-language-section">
+            <div className="auth-language-pills">
+              {languageOptions.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  className={`auth-lang-btn ${language === opt.code ? "auth-lang-btn--active" : ""}`}
+                  onClick={() => setLanguage(opt.code)}
+                  title={opt.label}
+                >
+                  <span className="auth-lang-flag">
+                    {opt.code === "en" ? "🇬🇧" : opt.code === "es" ? "🇪🇸" : opt.code === "fr" ? "🇫🇷" : "🇵🇹"}
+                  </span>
+                  <span className="auth-lang-code">{opt.code.toUpperCase()}</span>
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="auth-lang-modal-trigger"
+              onClick={() => setShowLanguagePicker(true)}
+              title={t("chooseLanguage")}
+            >
+              🌐 {t("changeLanguage")} <span>›</span>
+            </button>
+          </div>
         </div>
 
         {/* Error message */}

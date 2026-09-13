@@ -9,7 +9,7 @@ import { loginUser, registerUser } from "../dataApi";
  * On success, calls onLoginSuccess with the user ID to switch to the main app.
  */
 export default function LoginRegister({ onLoginSuccess }) {
-  const { t } = useLanguage();
+  const { language, setLanguage, t, languageOptions, setShowLanguagePicker } = useLanguage();
   const [mode, setMode] = useState("login"); // "login" or "register"
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -44,7 +44,7 @@ export default function LoginRegister({ onLoginSuccess }) {
       });
 
       if (data.success) {
-        setSuccess("Login successful! Redirecting...");
+        setSuccess(t("loginSuccessful") || "Login successful! Redirecting...");
         localStorage.setItem("userId", data.userId);
         localStorage.setItem("username", data.username);
         // Apply pending budget from registration if no budget set yet for this user
@@ -74,19 +74,19 @@ export default function LoginRegister({ onLoginSuccess }) {
 
     // Client-side validation
     if (!registerForm.username.trim()) {
-      setError("Username is required");
+      setError(t("usernameRequired") || "Username is required");
       return;
     }
     if (!registerForm.email.trim()) {
-      setError("Email is required");
+      setError(t("emailRequired") || "Email is required");
       return;
     }
     if (registerForm.password.length < 6) {
-      setError("Password must be at least 6 characters");
+      setError(t("passwordMinLength") || "Password must be at least 6 characters");
       return;
     }
     if (registerForm.password !== registerForm.confirmPassword) {
-      setError("Passwords do not match");
+      setError(t("passwordsDontMatch") || "Passwords do not match");
       return;
     }
 
@@ -100,7 +100,7 @@ export default function LoginRegister({ onLoginSuccess }) {
         if (registerForm.monthlyBudget && parseFloat(registerForm.monthlyBudget) > 0) {
           localStorage.setItem(`pendingBudget_${registerForm.username}`, String(parseFloat(registerForm.monthlyBudget)));
         }
-        setSuccess("Registration successful! Redirecting to login...");
+        setSuccess(t("registerSuccessful") || "Registration successful! Redirecting to login...");
         setTimeout(() => {
           setMode("login");
           setRegisterForm({
@@ -143,16 +143,17 @@ export default function LoginRegister({ onLoginSuccess }) {
                 confirmPassword: "",
                 firstName: "",
                 lastName: "",
+                monthlyBudget: "",
               });
             }}
             className="back-button"
-            title="Back to login"
+            title={t("backToLogin")}
           >
             ←
           </button>
         )}
 
-        {/* Logo */}
+        {/* Logo & Header */}
         <div className="logo-section">
           <div className="logo-emoji">
             💰
@@ -163,6 +164,36 @@ export default function LoginRegister({ onLoginSuccess }) {
           <p className="sub-title">
             {t("personalFinanceTracker")}
           </p>
+
+          {/* Language Selector Bar */}
+          <div className="auth-language-section">
+            <div className="auth-language-pills">
+              {languageOptions.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  className={`auth-lang-btn ${language === opt.code ? "auth-lang-btn--active" : ""}`}
+                  onClick={() => setLanguage(opt.code)}
+                  title={opt.label}
+                >
+                  <span className="auth-lang-flag">
+                    {opt.code === "en" ? "🇬🇧" : opt.code === "es" ? "🇪🇸" : opt.code === "fr" ? "🇫🇷" : "🇵🇹"}
+                  </span>
+                  <span className="auth-lang-code">{opt.code.toUpperCase()}</span>
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="auth-lang-modal-trigger"
+              onClick={() => setShowLanguagePicker(true)}
+              title={t("chooseLanguage")}
+            >
+              🌐 {t("changeLanguage")} <span>›</span>
+            </button>
+          </div>
+
           <div className="auth-theme-toggle">
             <ThemeToggle />
           </div>
@@ -338,7 +369,7 @@ export default function LoginRegister({ onLoginSuccess }) {
         )}
 
         {/* Toggle between login/register */}
-        {mode === "login" && (
+        {mode === "login" ? (
           <div className="toggle-section">
             <p className="toggle-text">
               {t("noAccount")}
@@ -353,6 +384,23 @@ export default function LoginRegister({ onLoginSuccess }) {
               className="secondary-btn"
             >
               {t("registerHere")}
+            </button>
+          </div>
+        ) : (
+          <div className="toggle-section">
+            <p className="toggle-text">
+              {t("alreadyHaveAccount")}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setError("");
+                setSuccess("");
+              }}
+              className="secondary-btn"
+            >
+              {t("loginHere")}
             </button>
           </div>
         )}
