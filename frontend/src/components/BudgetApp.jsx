@@ -10,14 +10,43 @@ import {
   createOrUpdateBudget,
 } from "../dataApi";
 
+// Utils
+import { autoCategorize } from "../utils/autoCategorizer";
+import { calculateStreak, evaluateBadges } from "../utils/gamification";
+import { getDailyAllowance } from "../utils/aiCoach";
+import {
+  loadNotifications,
+  getUnreadCount,
+  checkBudgetAlerts,
+  markAllAsRead,
+} from "../utils/notificationEngine";
+
+// Sub-components
+import AchievementsModal from "./AchievementsModal";
+import SpendingCalendar from "./SpendingCalendar";
+import SavingsGoals from "./SavingsGoals";
+import BudgetCoach from "./BudgetCoach";
+import ReceiptScannerModal from "./ReceiptScannerModal";
+import NotificationCenter from "./NotificationCenter";
+import AnalyticsCharts from "./AnalyticsCharts";
+import ExportReportModal from "./ExportReportModal";
+
 export default function BudgetApp({ userId, username, onLogout }) {
   const { language, t, setShowLanguagePicker } = useLanguage();
 
-  // ── STATE ─────────────────────────────────────────────────────────────────
+  // ── CORE DATA STATE ───────────────────────────────────────────────────────
   const [transactions, setTransactions] = useState([]);
   const [budget, setBudget] = useState(null);
+  const [currentView, setCurrentView] = useState("dashboard"); // 'dashboard' | 'analytics' | 'calendar' | 'goals' | 'coach'
   const [tabMode, setTabMode] = useState("all"); // 'all' | 'daily' | 'weekly' | 'monthly'
 
+  // Modals state
+  const [showAchievements, setShowAchievements] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showExport, setShowExport] = useState(false);
+
+  // User details & local budget overrides
   const [displayName, setDisplayName] = useState(() => {
     return localStorage.getItem(`budgetUser_name_${userId}`) || username || "User";
   });
@@ -32,20 +61,38 @@ export default function BudgetApp({ userId, username, onLogout }) {
     return stored ? parseFloat(stored) : null;
   });
 
+  // Goals state
+  const [goals, setGoals] = useState(() => {
+    try {
+      const stored = localStorage.getItem(`budgetUser_goals_${userId}`);
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Notifications state
+  const [notifications, setNotifications] = useState([]);
+  const [unreadNotifsCount, setUnreadNotifsCount] = useState(0);
+
+  // Settings modal
   const [showSettings, setShowSettings] = useState(false);
   const [settingsName, setSettingsName] = useState(displayName);
   const [settingsBudget, setSettingsBudget] = useState("");
   const [settingsDaily, setSettingsDaily] = useState("");
 
+  // Name inline editing
   const [editingName, setEditingName] = useState(false);
   const [tempName, setTempName] = useState(displayName);
   const nameInputRef = useRef(null);
 
-  // Inline transaction editing
-  const [editingTx, setEditingTx] = useState(null); // { id, name, amount, type, category, description }
+  // Transaction inline editing
+  const [editingTx, setEditingTx] = useState(null);
 
+  // Live clock
   const [now, setNow] = useState(new Date());
 
+  // Transaction form state
   const [formData, setFormData] = useState({
     name: "",
     amount: "",
@@ -54,10 +101,12 @@ export default function BudgetApp({ userId, username, onLogout }) {
     category: "General",
     reason: "",
   });
+  const [detectedCategory, setDetectedCategory] = useState(null);
 
+  // Mobile sidebar
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
-  // ── API CALLBACKS ─────────────────────────────────────────────────────────
+  // ── API & DATA CALLBACKS ──────────────────────────────────────────────────
   const loadBudget = useCallback(async () => {
     try {
       const budgets = await getUserBudgets(userId);
@@ -74,6 +123,13 @@ export default function BudgetApp({ userId, username, onLogout }) {
     } catch (err) {
       console.error("Error loading transactions:", err);
     }
+  }, [userId]);
+
+  const refreshNotifications = useCallback(() => {
+    if (!userId) return;
+    const list = loadNotifications(userId);
+    setNotifications(list);
+    setUnreadNotifsCount(getUnreadCount(userId));
   }, [userId]);
 
   // ── EFFECTS ───────────────────────────────────────────────────────────────
@@ -99,9 +155,15 @@ export default function BudgetApp({ userId, username, onLogout }) {
       } catch (err) {
         console.error("Error loading transactions:", err);
       }
+      if (isMounted) {
+        const list = loadNotifications(userId);
+        setNotifications(list);
+        setUnreadNotifsCount(getUnreadCount(userId));
+      }
     }
 
     fetchUserData();
+
     return () => {
       isMounted = false;
     };
@@ -111,7 +173,104 @@ export default function BudgetApp({ userId, username, onLogout }) {
     if (editingName && nameInputRef.current) nameInputRef.current.focus();
   }, [editingName]);
 
+  // ── CALCULATIONS ──────────────────────────────────────────────────────────
+  const totalSpent = transactions
+    .filter((t) => t.type === "EXPENSE")
+    .reduce((s, t) => s + parseFloat(t.amount || 0), 0);
+  const totalIncome = transactions
+    .filter((t) => t.type === "INCOME")
+    .reduce((s, t) => s + parseFloat(t.amount || 0), 0);
+
+  const budgetAmount = localBudget ?? (budget?.totalBudget ?? 0);
+  const dailyLimitAmount =
+    localDailyLimit ??
+    (budget?.dailyLimit ?? (budgetAmount > 0 ? Math.round(budgetAmount / 30) : 50));
+  const monthlyLimitAmount = budgetAmount;
+
+  const getDailySpending = () => {
+    const today = new Date();
+    return transactions
+      .filter((t) => t.type === "EXPENSE" && new Date(t.dateTime).toDateString() === today.toDateString())
+      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+  };
+
+  const getMonthlySpending = () => {
+    const today = new Date();
+    return transactions
+      .filter((t) => {
+        const txDate = new Date(t.dateTime);
+        return (
+          t.type === "EXPENSE" &&
+          txDate.getMonth() === today.getMonth() &&
+          txDate.getFullYear() === today.getFullYear()
+        );
+      })
+      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+  };
+
+  const dailySpent = getDailySpending();
+  const monthlySpent = getMonthlySpending();
+
+  const remaining = budgetAmount - totalSpent;
+  const percentage = budgetAmount > 0 ? Math.min((totalSpent / budgetAmount) * 100, 100) : 0;
+
+  const gaugePercentage = Math.min(percentage, 100);
+  const gaugeAngle = (gaugePercentage / 100) * 180 - 90;
+  let gaugeColor = "#22c55e";
+  if (gaugePercentage > 80) gaugeColor = "#ef4444";
+  else if (gaugePercentage > 50) gaugeColor = "#f97316";
+
+  const locale = { en: "en-GB", es: "es-ES", fr: "fr-FR", pt: "pt-PT" }[language] || "en-GB";
+  const timeStr = now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const dateStr = now.toLocaleDateString(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+  // Gamification & AI Coach metrics
+  const streakInfo = calculateStreak(transactions);
+  const badges = evaluateBadges({
+    transactions,
+    budgetAmount,
+    streakCount: streakInfo.currentStreak,
+    goals,
+  });
+  const allowance = getDailyAllowance(budgetAmount, transactions);
+
+  // Check budget alerts
+  useEffect(() => {
+    if (!userId || budgetAmount <= 0) return;
+    checkBudgetAlerts({
+      budgetAmount,
+      totalSpent: monthlySpent,
+      streak: streakInfo.currentStreak,
+      userId,
+      goals,
+    });
+    const timer = setTimeout(() => {
+      refreshNotifications();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [userId, budgetAmount, monthlySpent, streakInfo.currentStreak, goals, refreshNotifications]);
+
   // ── HANDLERS ──────────────────────────────────────────────────────────────
+  const handleNameInputChange = (e) => {
+    const val = e.target.value;
+    const suggested = autoCategorize(val);
+    setDetectedCategory(suggested);
+
+    setFormData((prev) => ({
+      ...prev,
+      name: val,
+      category:
+        suggested && (!prev.category || prev.category === "General")
+          ? suggested
+          : prev.category,
+    }));
+  };
+
   const handleAddTransaction = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.amount) {
@@ -138,9 +297,27 @@ export default function BudgetApp({ userId, username, onLogout }) {
         category: "General",
         reason: "",
       });
+      setDetectedCategory(null);
       loadTransactions();
     } catch (err) {
       console.error("Error adding transaction:", err);
+    }
+  };
+
+  const handleReceiptScanned = async (scannedTx) => {
+    try {
+      await createTransaction({
+        userId: parseInt(userId),
+        name: scannedTx.name,
+        amount: parseFloat(scannedTx.amount),
+        type: scannedTx.type || "EXPENSE",
+        dateTime: scannedTx.dateTime || new Date().toISOString().slice(0, 16),
+        category: scannedTx.category || "General",
+        description: scannedTx.reason || "Scanned Receipt",
+      });
+      loadTransactions();
+    } catch (err) {
+      console.error("Error adding scanned transaction:", err);
     }
   };
 
@@ -172,12 +349,29 @@ export default function BudgetApp({ userId, username, onLogout }) {
       setTransactions((prev) =>
         prev.map((t) =>
           t.id === editingTx.id
-            ? { ...t, amount: parseFloat(editingTx.amount), type: editingTx.type, name: editingTx.name }
+            ? {
+                ...t,
+                amount: parseFloat(editingTx.amount),
+                type: editingTx.type,
+                name: editingTx.name,
+                category: editingTx.category,
+                description: editingTx.description,
+              }
             : t
         )
       );
       setEditingTx(null);
     }
+  };
+
+  const handleUpdateGoals = (newGoals) => {
+    setGoals(newGoals);
+    localStorage.setItem(`budgetUser_goals_${userId}`, JSON.stringify(newGoals));
+  };
+
+  const handleMarkAllRead = () => {
+    markAllAsRead(userId);
+    refreshNotifications();
   };
 
   const handleLogout = () => {
@@ -233,7 +427,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
     setShowSettings(false);
   };
 
-  // ── CALCULATIONS & FILTERING ──────────────────────────────────────────────
+  // Recent filters for sidebar & transactions list
   const getRecentTransactions = (period) => {
     const today = new Date();
     return transactions
@@ -245,64 +439,35 @@ export default function BudgetApp({ userId, username, onLogout }) {
           const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
           return txDate >= weekAgo;
         } else if (period === "monthly") {
-          return txDate.getMonth() === today.getMonth() && txDate.getFullYear() === today.getFullYear();
+          return (
+            txDate.getMonth() === today.getMonth() &&
+            txDate.getFullYear() === today.getFullYear()
+          );
         }
         return true;
       })
       .sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime));
   };
 
-  const filteredTransactions = tabMode === "all" ? transactions : getRecentTransactions(tabMode);
-
-  const getDailySpending = () => {
-    const today = new Date();
-    return transactions
-      .filter((t) => t.type === "EXPENSE" && new Date(t.dateTime).toDateString() === today.toDateString())
-      .reduce((sum, t) => sum + parseFloat(t.amount), 0);
-  };
-
-  const getMonthlySpending = () => {
-    const today = new Date();
-    return transactions
-      .filter((t) => {
-        const txDate = new Date(t.dateTime);
-        return t.type === "EXPENSE" && txDate.getMonth() === today.getMonth() && txDate.getFullYear() === today.getFullYear();
-      })
-      .reduce((sum, t) => sum + parseFloat(t.amount), 0);
-  };
-
-  const totalSpent = transactions.filter((t) => t.type === "EXPENSE").reduce((s, t) => s + parseFloat(t.amount), 0);
-  const totalIncome = transactions.filter((t) => t.type === "INCOME").reduce((s, t) => s + parseFloat(t.amount), 0);
-
-  const budgetAmount = localBudget ?? (budget?.totalBudget ?? 0);
-  const dailyLimitAmount = localDailyLimit ?? (budget?.dailyLimit ?? (budgetAmount > 0 ? Math.round(budgetAmount / 30) : 50));
-  const monthlyLimitAmount = budgetAmount;
-
-  const dailySpent = getDailySpending();
-  const monthlySpent = getMonthlySpending();
-
-  const remaining = budgetAmount - totalSpent;
-  const percentage = budgetAmount > 0 ? Math.min((totalSpent / budgetAmount) * 100, 100) : 0;
-
-  const gaugePercentage = Math.min(percentage, 100);
-  const gaugeAngle = (gaugePercentage / 100) * 180 - 90;
-  let gaugeColor = "#22c55e";
-  if (gaugePercentage > 80) gaugeColor = "#ef4444";
-  else if (gaugePercentage > 50) gaugeColor = "#f97316";
-
-  const locale = { en: "en-GB", es: "es-ES", fr: "fr-FR", pt: "pt-PT" }[language] || "en-GB";
-  const timeStr = now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  const dateStr = now.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const filteredTransactions =
+    tabMode === "all" ? transactions : getRecentTransactions(tabMode);
 
   // ── RENDER ────────────────────────────────────────────────────────────────
   return (
     <div className="budget-app">
-
       {/* ── SETTINGS MODAL ────────────────────────────────────────── */}
       {showSettings && (
         <div className="bs-modal-backdrop" onClick={() => setShowSettings(false)}>
           <div className="bs-modal" onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ fontSize: 20, fontWeight: 900, marginBottom: 20, letterSpacing: 2, color: "#f97316" }}>
+            <h2
+              style={{
+                fontSize: 20,
+                fontWeight: 900,
+                marginBottom: 20,
+                letterSpacing: 2,
+                color: "#f97316",
+              }}
+            >
               ⚙️ {t("settings")}
             </h2>
 
@@ -377,13 +542,53 @@ export default function BudgetApp({ userId, username, onLogout }) {
         </div>
       )}
 
+      {/* ── ACHIEVEMENTS MODAL ────────────────────────────────────── */}
+      <AchievementsModal
+        isOpen={showAchievements}
+        onClose={() => setShowAchievements(false)}
+        streakCount={streakInfo.currentStreak}
+        badges={badges}
+      />
+
+      {/* ── RECEIPT SCANNER MODAL ─────────────────────────────────── */}
+      <ReceiptScannerModal
+        isOpen={showScanner}
+        onClose={() => setShowScanner(false)}
+        onAddTransaction={handleReceiptScanned}
+      />
+
+      {/* ── NOTIFICATIONS DRAWER MODAL ────────────────────────────── */}
+      <NotificationCenter
+        isOpen={showNotifications}
+        onClose={() => {
+          setShowNotifications(false);
+          refreshNotifications();
+        }}
+        notifications={notifications}
+        onMarkAllAsRead={handleMarkAllRead}
+      />
+
+      {/* ── EXPORT PDF / CSV REPORT MODAL ─────────────────────────── */}
+      <ExportReportModal
+        isOpen={showExport}
+        onClose={() => setShowExport(false)}
+        username={displayName}
+        budgetAmount={budgetAmount}
+        totalSpent={monthlySpent}
+        totalIncome={totalIncome}
+        transactions={transactions}
+      />
+
       {/* Mobile Drawer Backdrop */}
       {mobileSidebarOpen && (
-        <div className="sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setMobileSidebarOpen(false)}
+        />
       )}
 
       {/* ════════════════════════════════════════════════════════════════════════════
-          ORANGE ANIMATED SIDEBAR (Left side with glowing logo & recent items)
+          ORANGE ANIMATED SIDEBAR (Left side with glowing logo & navigation items)
           ════════════════════════════════════════════════════════════════════════════ */}
       <aside className={`sidebar ${mobileSidebarOpen ? "sidebar--mobile-open" : ""}`}>
         {/* Mobile Close Button */}
@@ -399,12 +604,66 @@ export default function BudgetApp({ userId, username, onLogout }) {
         {/* Animated Brand Logo */}
         <div className="sidebar-logo">
           <div className="sidebar-logo-icon">💰</div>
-          <div style={{ fontWeight: 900, fontSize: 16, letterSpacing: 2, color: "#fff", fontFamily: "'Orbitron', sans-serif" }}>
+          <div
+            style={{
+              fontWeight: 900,
+              fontSize: 16,
+              letterSpacing: 2,
+              color: "#fff",
+              fontFamily: "'Orbitron', sans-serif",
+            }}
+          >
             BUDGET PRO
           </div>
-          <p style={{ fontSize: 10, color: "rgba(255,255,255,0.75)", letterSpacing: 1, marginTop: 4 }}>
+          <p
+            style={{
+              fontSize: 10,
+              color: "rgba(255,255,255,0.75)",
+              letterSpacing: 1,
+              marginTop: 4,
+            }}
+          >
             {t("brandSub")}
           </p>
+        </div>
+
+        {/* Quick View Links inside Sidebar */}
+        <div className="sidebar-section" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <p className="sidebar-section-title">✦ {t("dashboard") || "NAVIGATION"}</p>
+          {[
+            { id: "dashboard", icon: "📊", label: t("dashboard") || "Dashboard" },
+            { id: "analytics", icon: "📈", label: t("analytics") || "Analytics" },
+            { id: "calendar", icon: "📅", label: t("calendar") || "Calendar" },
+            { id: "goals", icon: "🎯", label: t("savingsGoals") || "Goals" },
+            { id: "coach", icon: "🤖", label: t("budgetCoach") || "AI Coach" },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setCurrentView(item.id);
+                setMobileSidebarOpen(false);
+              }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "8px 12px",
+                borderRadius: 8,
+                border: "none",
+                background: currentView === item.id ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.15)",
+                color: "#fff",
+                fontWeight: currentView === item.id ? 900 : 700,
+                fontSize: 12,
+                cursor: "pointer",
+                textAlign: "left",
+                transition: "all 0.2s",
+              }}
+            >
+              <span>{item.icon}</span>
+              <span>{item.label}</span>
+            </button>
+          ))}
         </div>
 
         {/* Recent Daily */}
@@ -416,39 +675,16 @@ export default function BudgetApp({ userId, username, onLogout }) {
             </p>
           ) : (
             getRecentTransactions("daily")
-              .slice(0, 3)
+              .slice(0, 2)
               .map((tx) => (
                 <div key={tx.id} className="sidebar-transaction">
                   <div>
                     <p className="sidebar-transaction-name">✦ {tx.name}</p>
                     <p className="sidebar-transaction-date">
-                      {new Date(tx.dateTime).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
-                    </p>
-                  </div>
-                  <p className="sidebar-transaction-amount">
-                    {tx.type === "EXPENSE" ? "-" : "+"}€{parseFloat(tx.amount).toFixed(2)}
-                  </p>
-                </div>
-              ))
-          )}
-        </div>
-
-        {/* Recent Weekly */}
-        <div className="sidebar-section">
-          <p className="sidebar-section-title">✦ {t("recentWeekly") || "RECENT WEEKLY"}</p>
-          {getRecentTransactions("weekly").length === 0 ? (
-            <p style={{ fontSize: 11, opacity: 0.75, fontStyle: "italic", margin: "4px 0" }}>
-              {t("noTransactionsShort") || "No items this week"}
-            </p>
-          ) : (
-            getRecentTransactions("weekly")
-              .slice(0, 3)
-              .map((tx) => (
-                <div key={tx.id} className="sidebar-transaction">
-                  <div>
-                    <p className="sidebar-transaction-name">✦ {tx.name}</p>
-                    <p className="sidebar-transaction-date">
-                      {new Date(tx.dateTime).toLocaleDateString(locale, { month: "short", day: "numeric" })}
+                      {new Date(tx.dateTime).toLocaleTimeString(locale, {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                     </p>
                   </div>
                   <p className="sidebar-transaction-amount">
@@ -468,13 +704,16 @@ export default function BudgetApp({ userId, username, onLogout }) {
             </p>
           ) : (
             getRecentTransactions("monthly")
-              .slice(0, 3)
+              .slice(0, 2)
               .map((tx) => (
                 <div key={tx.id} className="sidebar-transaction">
                   <div>
                     <p className="sidebar-transaction-name">✦ {tx.name}</p>
                     <p className="sidebar-transaction-date">
-                      {new Date(tx.dateTime).toLocaleDateString(locale, { month: "short", day: "numeric" })}
+                      {new Date(tx.dateTime).toLocaleDateString(locale, {
+                        month: "short",
+                        day: "numeric",
+                      })}
                     </p>
                   </div>
                   <p className="sidebar-transaction-amount">
@@ -520,10 +759,20 @@ export default function BudgetApp({ userId, username, onLogout }) {
           >
             ☰
           </button>
-          <div className="mobile-brand-title">
-            💰 BUDGET PRO
-          </div>
+          <div className="mobile-brand-title">💰 BUDGET PRO</div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button
+              type="button"
+              className="mobile-icon-btn"
+              onClick={() => setShowNotifications(true)}
+              title={t("notifications")}
+              style={{ position: "relative" }}
+            >
+              🔔
+              {unreadNotifsCount > 0 && (
+                <span className="notif-badge-pill">{unreadNotifsCount}</span>
+              )}
+            </button>
             <button
               type="button"
               className="mobile-icon-btn"
@@ -543,7 +792,10 @@ export default function BudgetApp({ userId, username, onLogout }) {
         {/* Top Header Bar */}
         <div className="main-header-bar">
           <div>
-            <h1 className="bs-main-title" style={{ fontSize: 26, fontWeight: 900, letterSpacing: 2, margin: 0 }}>
+            <h1
+              className="bs-main-title"
+              style={{ fontSize: 26, fontWeight: 900, letterSpacing: 2, margin: 0 }}
+            >
               STEVE BUDGET APPS
             </h1>
             <p style={{ fontSize: 13, marginTop: 4 }}>
@@ -606,428 +858,629 @@ export default function BudgetApp({ userId, username, onLogout }) {
           </div>
         </div>
 
-        {/* ── GAUGE CARD ────────────────────────────────────────── */}
-        <div className="card gauge-card">
-          <div className="gauge-wrapper">
-            <svg viewBox="0 0 200 200">
-              {/* Background track */}
-              <circle cx="100" cy="100" r="80" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="12" className="gauge-track" />
+        {/* ── HEADER ACTION PILLS & STATUS BADGES ─────────────────── */}
+        <div className="header-actions-row">
+          {/* Streak Pill */}
+          <button
+            type="button"
+            className="status-pill streak"
+            onClick={() => setShowAchievements(true)}
+            title="View streaks & achievements"
+          >
+            🔥 {streakInfo.currentStreak} {t("dayStreak") || "Day Streak"}
+          </button>
 
-              {/* Dynamic progress arc */}
-              <circle
-                cx="100"
-                cy="100"
-                r="80"
-                fill="none"
-                stroke={gaugeColor}
-                strokeWidth="12"
-                strokeDasharray={`${(gaugePercentage / 100) * 502.65} 502.65`}
-                strokeLinecap="round"
-                style={{ transition: "stroke-dasharray 0.6s ease" }}
-              />
+          {/* Dynamic Daily Budget Allowance */}
+          <button
+            type="button"
+            className="status-pill allowance"
+            onClick={() => setCurrentView("coach")}
+            title="Dynamic spending allowance for remaining days"
+          >
+            💰 €{allowance.dailyAllowance}/day {t("left") || "left"}
+          </button>
 
-              {/* Center dot */}
-              <circle cx="100" cy="100" r="8" fill={gaugeColor} className="gauge-hub" />
+          {/* Action: Receipt Scanner */}
+          <button
+            type="button"
+            className="header-action-btn"
+            onClick={() => setShowScanner(true)}
+            title={t("scanReceipt")}
+          >
+            📸 {t("scanReceipt") || "Scan Receipt"}
+          </button>
 
-              {/* Animated Needle */}
-              <line
-                x1="100"
-                y1="100"
-                x2={100 + 60 * Math.cos((gaugeAngle * Math.PI) / 180)}
-                y2={100 + 60 * Math.sin((gaugeAngle * Math.PI) / 180)}
-                stroke={gaugeColor}
-                strokeWidth="4"
-                strokeLinecap="round"
-                className="gauge-needle"
-                style={{ transition: "all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)" }}
-              />
-            </svg>
-          </div>
+          {/* Action: Achievements */}
+          <button
+            type="button"
+            className="header-action-btn"
+            onClick={() => setShowAchievements(true)}
+            title={t("achievements")}
+          >
+            🏆 {t("achievements") || "Badges"}
+          </button>
 
-          {/* Stats 4-column row */}
-          <div className="gauge-stats" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
-            <div>
-              <p className="gauge-stat-label">{t("total")}</p>
-              <p className="gauge-stat-value total">€{budgetAmount.toFixed(2)}</p>
-            </div>
-            <div>
-              <p className="gauge-stat-label">{t("spent")}</p>
-              <p className="gauge-stat-value spent">€{totalSpent.toFixed(2)}</p>
-            </div>
-            <div>
-              <p className="gauge-stat-label">{t("income")}</p>
-              <p className="gauge-stat-value safe">€{totalIncome.toFixed(2)}</p>
-            </div>
-            <div>
-              <p className="gauge-stat-label">{t("remaining")}</p>
-              <p className={`gauge-stat-value ${remaining >= 0 ? "safe" : "danger"}`}>
-                €{Math.max(0, remaining).toFixed(2)}
-              </p>
-            </div>
-          </div>
+          {/* Action: Export Statement */}
+          <button
+            type="button"
+            className="header-action-btn"
+            onClick={() => setShowExport(true)}
+            title={t("exportPDF")}
+          >
+            📄 {t("exportPDF") || "Export"}
+          </button>
 
-          <h2 className="gauge-total-label bs-total-budget-title">
-            {t("totalBudget")}: €{budgetAmount.toFixed(2)}
-          </h2>
-        </div>
-
-        {/* ── TRANSACTION FORM CARD ─────────────────────────────── */}
-        <div className="card">
-          <h3 className="chart-title" style={{ marginBottom: 16 }}>
-            ➕ {t("addTransaction")}
-          </h3>
-          <form onSubmit={handleAddTransaction}>
-            <div className="form-grid-2">
-              <input
-                className="form-input"
-                type="text"
-                placeholder={t("namePlaceholder")}
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              />
-              <input
-                className="form-input"
-                type="number"
-                placeholder={t("amountPlaceholder")}
-                step="0.01"
-                min="0"
-                value={formData.amount}
-                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-              />
-            </div>
-
-            <div className="form-grid-2">
-              <select
-                className="form-input"
-                value={formData.type}
-                onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-              >
-                <option value="EXPENSE">💸 {t("expense")}</option>
-                <option value="INCOME">💵 {t("incomeType")}</option>
-              </select>
-              <input
-                className="form-input"
-                type="datetime-local"
-                value={formData.dateTime}
-                onChange={(e) => setFormData({ ...formData, dateTime: e.target.value })}
-              />
-            </div>
-
-            <div className="form-grid-2">
-              <input
-                className="form-input"
-                type="text"
-                placeholder={t("categoryPlaceholder")}
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              />
-              <input
-                className="form-input"
-                type="text"
-                placeholder={t("reasonPlaceholder")}
-                value={formData.reason}
-                onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
-              />
-            </div>
-
-            <button type="submit" className="btn-submit">
-              {t("submit")}
-            </button>
-          </form>
-        </div>
-
-        {/* ── DAILY BUDGET BAR CHART CARD ───────────────────────── */}
-        <div className="card">
-          <div className="chart-header">
-            <h3 className="chart-title">{t("dailyBudget")}</h3>
-            <p className="chart-subtitle">
-              {t("today")}: €{dailySpent.toFixed(2)} / {t("limit")} €{dailyLimitAmount.toFixed(2)}
-            </p>
-          </div>
-
-          <div className="bars-grid-7">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, i) => {
-              const dayDate = new Date();
-              dayDate.setDate(dayDate.getDate() - (dayDate.getDay() - i));
-              const daySpentVal = transactions
-                .filter((t) => {
-                  const txDate = new Date(t.dateTime);
-                  return t.type === "EXPENSE" && txDate.toDateString() === dayDate.toDateString();
-                })
-                .reduce((sum, t) => sum + parseFloat(t.amount), 0);
-
-              const isToday = new Date().toDateString() === dayDate.toDateString();
-              const isOverLimit = daySpentVal > dailyLimitAmount;
-              const fillPct = Math.min(dailyLimitAmount > 0 ? (daySpentVal / dailyLimitAmount) * 100 : 0, 100);
-
-              return (
-                <div key={day} className="bar-col">
-                  <p className={`bar-day-label ${isToday ? "today" : ""}`}>{day}</p>
-                  <div className="bar-track">
-                    <div
-                      className={`bar-fill ${isOverLimit ? "over" : isToday ? "today" : "normal"}`}
-                      style={{ height: `${fillPct}%` }}
-                    />
-                  </div>
-                  <p className="bar-amount">€{daySpentVal.toFixed(2)}</p>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="chart-caption">
-            ── {t("dailyLimit")} €{dailyLimitAmount.toFixed(2)}
-          </div>
-        </div>
-
-        {/* ── MONTHLY BUDGET BAR CHART CARD ─────────────────────── */}
-        <div className="card">
-          <div className="chart-header">
-            <h3 className="chart-title">{t("monthlyBudgetTitle")}</h3>
-            <p className="chart-subtitle">
-              {t("thisMonth")}: €{monthlySpent.toFixed(2)}
-            </p>
-          </div>
-
-          <p className="monthly-caption">
-            {t("budgetCap")} — €{monthlyLimitAmount.toFixed(2)}/{t("perMonth")}
-          </p>
-
-          <div className="bars-grid-12">
-            {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((month, i) => {
-              const monthNum = i;
-              const nowInstance = new Date();
-              const isCurrentMonth = monthNum === nowInstance.getMonth();
-
-              const monthSpentVal = transactions
-                .filter((t) => {
-                  const txDate = new Date(t.dateTime);
-                  return (
-                    t.type === "EXPENSE" &&
-                    txDate.getMonth() === monthNum &&
-                    txDate.getFullYear() === nowInstance.getFullYear()
-                  );
-                })
-                .reduce((sum, t) => sum + parseFloat(t.amount), 0);
-
-              const isOverLimit = monthSpentVal > monthlyLimitAmount;
-              const fillPct = Math.min(monthlyLimitAmount > 0 ? (monthSpentVal / monthlyLimitAmount) * 100 : 0, 100);
-
-              return (
-                <div key={month} className="bar-col">
-                  <p className={`bar-month-label ${isCurrentMonth ? "current" : ""}`}>{month}</p>
-                  <div className="bar-track short">
-                    <div
-                      className={`bar-fill short ${isOverLimit ? "over" : isCurrentMonth ? "today" : "normal"}`}
-                      style={{ height: `${fillPct}%` }}
-                    />
-                  </div>
-                  <p className="bar-amount small">€{monthSpentVal.toFixed(0)}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* ── TRANSACTIONS LIST CARD ────────────────────────────── */}
-        <div className="card">
-          <div className="tx-header">
-            <h3 className="chart-title">📊 {t("transactions")}</h3>
-            <div className="tx-tabs">
-              {[
-                { id: "all", label: "All" },
-                { id: "daily", label: t("daily") || "Daily" },
-                { id: "weekly", label: t("weekly") || "Weekly" },
-                { id: "monthly", label: t("monthly") || "Monthly" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setTabMode(tab.id)}
-                  className={`btn-tab ${tabMode === tab.id ? "active" : "inactive"}`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Summary Row */}
-          <div className="tx-summary">
-            <div>
-              <p className="tx-summary-label">{t("expense")}</p>
-              <p className="tx-summary-value expense">
-                €
-                {filteredTransactions
-                  .filter((t) => t.type === "EXPENSE")
-                  .reduce((sum, t) => sum + parseFloat(t.amount), 0)
-                  .toFixed(2)}
-              </p>
-            </div>
-            <div>
-              <p className="tx-summary-label">{t("income")}</p>
-              <p className="tx-summary-value income">
-                €
-                {filteredTransactions
-                  .filter((t) => t.type === "INCOME")
-                  .reduce((sum, t) => sum + parseFloat(t.amount), 0)
-                  .toFixed(2)}
-              </p>
-            </div>
-            <div>
-              <p className="tx-summary-label">{t("net")}</p>
-              <p
-                className={`tx-summary-value ${
-                  filteredTransactions.filter((t) => t.type === "INCOME").reduce((s, t) => s + parseFloat(t.amount), 0) >=
-                  filteredTransactions.filter((t) => t.type === "EXPENSE").reduce((s, t) => s + parseFloat(t.amount), 0)
-                    ? "net-neg"
-                    : "net-pos"
-                }`}
-              >
-                €
-                {(
-                  filteredTransactions
-                    .filter((t) => t.type === "INCOME")
-                    .reduce((sum, t) => sum + parseFloat(t.amount), 0) -
-                  filteredTransactions
-                    .filter((t) => t.type === "EXPENSE")
-                    .reduce((sum, t) => sum + parseFloat(t.amount), 0)
-                ).toFixed(2)}
-              </p>
-            </div>
-          </div>
-
-          {/* Transaction List with inline editing and delete */}
-          <div className="tx-list">
-            {filteredTransactions.length === 0 ? (
-              <p className="tx-empty">{t("noTransactions")}</p>
-            ) : (
-              filteredTransactions.map((tx) => (
-                <div key={tx.id} className={`tx-row ${tx.type === "EXPENSE" ? "expense" : "income"}`}>
-                  {editingTx?.id === tx.id ? (
-                    /* Inline Edit Mode */
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", width: "100%" }}>
-                      <input
-                        type="text"
-                        value={editingTx.name}
-                        onChange={(e) => setEditingTx({ ...editingTx, name: e.target.value })}
-                        style={{
-                          flex: 1,
-                          padding: "6px 10px",
-                          background: "rgba(0,0,0,0.3)",
-                          border: "1.5px solid #f97316",
-                          borderRadius: 8,
-                          fontSize: 13,
-                        }}
-                      />
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={editingTx.amount}
-                        onChange={(e) => setEditingTx({ ...editingTx, amount: e.target.value })}
-                        style={{
-                          width: 90,
-                          padding: "6px 10px",
-                          background: "rgba(0,0,0,0.3)",
-                          border: "1.5px solid #f97316",
-                          borderRadius: 8,
-                          fontSize: 13,
-                        }}
-                      />
-                      <select
-                        value={editingTx.type}
-                        onChange={(e) => setEditingTx({ ...editingTx, type: e.target.value })}
-                        style={{
-                          padding: "6px 10px",
-                          background: "rgba(0,0,0,0.3)",
-                          border: "1.5px solid #f97316",
-                          borderRadius: 8,
-                          fontSize: 13,
-                        }}
-                      >
-                        <option value="EXPENSE">💸 {t("expense")}</option>
-                        <option value="INCOME">💵 {t("incomeType")}</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={handleEditTransaction}
-                        className="primary-btn"
-                        style={{ width: "auto", margin: 0, padding: "6px 14px", fontSize: 12 }}
-                      >
-                        ✓ {t("save")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingTx(null)}
-                        className="secondary-btn"
-                        style={{ width: "auto", padding: "6px 12px", fontSize: 12 }}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ) : (
-                    /* Display Mode */
-                    <>
-                      <div>
-                        <p className="tx-name">
-                          {tx.type === "EXPENSE" ? "💸" : "💵"} {tx.name}
-                        </p>
-                        <p className="tx-date">
-                          {new Date(tx.dateTime).toLocaleDateString(locale, {
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}{" "}
-                          · {tx.category || "General"}
-                          {tx.description ? ` · ${tx.description}` : ""}
-                        </p>
-                      </div>
-                      <div className="tx-right">
-                        <p className={`tx-amount ${tx.type === "EXPENSE" ? "expense" : "income"}`}>
-                          {tx.type === "EXPENSE" ? "-" : "+"}€{parseFloat(tx.amount).toFixed(2)}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditingTx({
-                              id: tx.id,
-                              name: tx.name,
-                              amount: tx.amount,
-                              type: tx.type,
-                              category: tx.category,
-                              description: tx.description,
-                            })
-                          }
-                          className="secondary-btn"
-                          style={{ padding: "4px 8px", fontSize: 11 }}
-                          title={t("edit")}
-                        >
-                          ✏️
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTransaction(tx.id)}
-                          className="btn-delete"
-                        >
-                          🗑
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))
+          {/* Action: Notifications */}
+          <button
+            type="button"
+            className="header-action-btn notif-btn-wrap"
+            onClick={() => setShowNotifications(true)}
+            title={t("notifications")}
+          >
+            🔔 {t("notifications") || "Alerts"}
+            {unreadNotifsCount > 0 && (
+              <span className="notif-badge-pill">{unreadNotifsCount}</span>
             )}
-          </div>
+          </button>
         </div>
+
+        {/* ── NAVIGATION TABS ─────────────────────────────────────── */}
+        <nav className="main-nav-tabs-bar" aria-label="Main navigation">
+          {[
+            { id: "dashboard", icon: "📊", label: t("dashboard") || "Dashboard" },
+            { id: "analytics", icon: "📈", label: t("analytics") || "Analytics" },
+            { id: "calendar", icon: "📅", label: t("calendar") || "Calendar" },
+            { id: "goals", icon: "🎯", label: t("savingsGoals") || "Savings Goals" },
+            { id: "coach", icon: "🤖", label: t("budgetCoach") || "Budget Coach" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`nav-tab-btn ${currentView === tab.id ? "active" : ""}`}
+              onClick={() => setCurrentView(tab.id)}
+            >
+              <span>{tab.icon}</span>
+              <span>{tab.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        {/* ════════════════════════════════════════════════════════════════════
+            DYNAMIC VIEWS (Conditional on currentView)
+            ════════════════════════════════════════════════════════════════════ */}
+
+        {/* ── VIEW 1: DASHBOARD (Default) ─────────────────────────── */}
+        {currentView === "dashboard" && (
+          <>
+            {/* Gauge Card */}
+            <div className="card gauge-card">
+              <div className="gauge-wrapper">
+                <svg viewBox="0 0 200 200">
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r="80"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.12)"
+                    strokeWidth="12"
+                    className="gauge-track"
+                  />
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r="80"
+                    fill="none"
+                    stroke={gaugeColor}
+                    strokeWidth="12"
+                    strokeDasharray={`${(gaugePercentage / 100) * 502.65} 502.65`}
+                    strokeLinecap="round"
+                    style={{ transition: "stroke-dasharray 0.6s ease" }}
+                  />
+                  <circle cx="100" cy="100" r="8" fill={gaugeColor} className="gauge-hub" />
+                  <line
+                    x1="100"
+                    y1="100"
+                    x2={100 + 60 * Math.cos((gaugeAngle * Math.PI) / 180)}
+                    y2={100 + 60 * Math.sin((gaugeAngle * Math.PI) / 180)}
+                    stroke={gaugeColor}
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    className="gauge-needle"
+                    style={{ transition: "all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)" }}
+                  />
+                </svg>
+              </div>
+
+              {/* Stats 4-column row */}
+              <div className="gauge-stats" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
+                <div>
+                  <p className="gauge-stat-label">{t("total")}</p>
+                  <p className="gauge-stat-value total">€{budgetAmount.toFixed(2)}</p>
+                </div>
+                <div>
+                  <p className="gauge-stat-label">{t("spent")}</p>
+                  <p className="gauge-stat-value spent">€{totalSpent.toFixed(2)}</p>
+                </div>
+                <div>
+                  <p className="gauge-stat-label">{t("income")}</p>
+                  <p className="gauge-stat-value safe">€{totalIncome.toFixed(2)}</p>
+                </div>
+                <div>
+                  <p className="gauge-stat-label">{t("remaining")}</p>
+                  <p className={`gauge-stat-value ${remaining >= 0 ? "safe" : "danger"}`}>
+                    €{Math.max(0, remaining).toFixed(2)}
+                  </p>
+                </div>
+              </div>
+
+              <h2 className="gauge-total-label bs-total-budget-title">
+                {t("totalBudget")}: €{budgetAmount.toFixed(2)}
+              </h2>
+            </div>
+
+            {/* Transaction Form Card with Auto-Categorization */}
+            <div className="card">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 16,
+                }}
+              >
+                <h3 className="chart-title" style={{ margin: 0 }}>
+                  ➕ {t("addTransaction")}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowScanner(true)}
+                  style={{
+                    background: "rgba(249, 115, 22, 0.15)",
+                    border: "1px solid rgba(249, 115, 22, 0.4)",
+                    borderRadius: 8,
+                    padding: "6px 12px",
+                    color: "#fb923c",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
+                >
+                  📸 {t("scanReceipt") || "Scan Receipt"}
+                </button>
+              </div>
+
+              <form onSubmit={handleAddTransaction}>
+                <div className="form-grid-2">
+                  <div>
+                    <input
+                      className="form-input"
+                      type="text"
+                      placeholder={t("namePlaceholder")}
+                      value={formData.name}
+                      onChange={handleNameInputChange}
+                    />
+                    {detectedCategory && (
+                      <div className="autocat-pill">
+                        ✨ Auto-categorized as: <strong>{detectedCategory}</strong>
+                      </div>
+                    )}
+                  </div>
+                  <input
+                    className="form-input"
+                    type="number"
+                    placeholder={t("amountPlaceholder")}
+                    step="0.01"
+                    min="0"
+                    value={formData.amount}
+                    onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-grid-2" style={{ marginTop: 10 }}>
+                  <select
+                    className="form-input"
+                    value={formData.type}
+                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                  >
+                    <option value="EXPENSE">💸 {t("expense")}</option>
+                    <option value="INCOME">💵 {t("incomeType")}</option>
+                  </select>
+                  <input
+                    className="form-input"
+                    type="datetime-local"
+                    value={formData.dateTime}
+                    onChange={(e) => setFormData({ ...formData, dateTime: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-grid-2" style={{ marginTop: 10 }}>
+                  <input
+                    className="form-input"
+                    type="text"
+                    placeholder={t("categoryPlaceholder")}
+                    value={formData.category}
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  />
+                  <input
+                    className="form-input"
+                    type="text"
+                    placeholder={t("reasonPlaceholder")}
+                    value={formData.reason}
+                    onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                  />
+                </div>
+
+                <button type="submit" className="btn-submit" style={{ marginTop: 14 }}>
+                  {t("submit")}
+                </button>
+              </form>
+            </div>
+
+            {/* Daily Budget Bar Chart Card */}
+            <div className="card">
+              <div className="chart-header">
+                <h3 className="chart-title">{t("dailyBudget")}</h3>
+                <p className="chart-subtitle">
+                  {t("today")}: €{dailySpent.toFixed(2)} / {t("limit")} €{dailyLimitAmount.toFixed(2)}
+                </p>
+              </div>
+
+              <div className="bars-grid-7">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, i) => {
+                  const dayDate = new Date();
+                  dayDate.setDate(dayDate.getDate() - (dayDate.getDay() - i));
+                  const daySpentVal = transactions
+                    .filter((t) => {
+                      const txDate = new Date(t.dateTime);
+                      return t.type === "EXPENSE" && txDate.toDateString() === dayDate.toDateString();
+                    })
+                    .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+
+                  const isToday = new Date().toDateString() === dayDate.toDateString();
+                  const isOverLimit = daySpentVal > dailyLimitAmount;
+                  const fillPct = Math.min(
+                    dailyLimitAmount > 0 ? (daySpentVal / dailyLimitAmount) * 100 : 0,
+                    100
+                  );
+
+                  return (
+                    <div key={day} className="bar-col">
+                      <p className={`bar-day-label ${isToday ? "today" : ""}`}>{day}</p>
+                      <div className="bar-track">
+                        <div
+                          className={`bar-fill ${isOverLimit ? "over" : isToday ? "today" : "normal"}`}
+                          style={{ height: `${fillPct}%` }}
+                        />
+                      </div>
+                      <p className="bar-amount">€{daySpentVal.toFixed(2)}</p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="chart-caption">
+                ── {t("dailyLimit")} €{dailyLimitAmount.toFixed(2)}
+              </div>
+            </div>
+
+            {/* Monthly Budget Bar Chart Card */}
+            <div className="card">
+              <div className="chart-header">
+                <h3 className="chart-title">{t("monthlyBudgetTitle")}</h3>
+                <p className="chart-subtitle">
+                  {t("thisMonth")}: €{monthlySpent.toFixed(2)}
+                </p>
+              </div>
+
+              <p className="monthly-caption">
+                {t("budgetCap")} — €{monthlyLimitAmount.toFixed(2)}/{t("perMonth")}
+              </p>
+
+              <div className="bars-grid-12">
+                {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map(
+                  (month, i) => {
+                    const monthNum = i;
+                    const nowInstance = new Date();
+                    const isCurrentMonth = monthNum === nowInstance.getMonth();
+
+                    const monthSpentVal = transactions
+                      .filter((t) => {
+                        const txDate = new Date(t.dateTime);
+                        return (
+                          t.type === "EXPENSE" &&
+                          txDate.getMonth() === monthNum &&
+                          txDate.getFullYear() === nowInstance.getFullYear()
+                        );
+                      })
+                      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+
+                    const isOverLimit = monthSpentVal > monthlyLimitAmount;
+                    const fillPct = Math.min(
+                      monthlyLimitAmount > 0 ? (monthSpentVal / monthlyLimitAmount) * 100 : 0,
+                      100
+                    );
+
+                    return (
+                      <div key={month} className="bar-col">
+                        <p className={`bar-month-label ${isCurrentMonth ? "current" : ""}`}>{month}</p>
+                        <div className="bar-track short">
+                          <div
+                            className={`bar-fill short ${
+                              isOverLimit ? "over" : isCurrentMonth ? "today" : "normal"
+                            }`}
+                            style={{ height: `${fillPct}%` }}
+                          />
+                        </div>
+                        <p className="bar-amount small">€{monthSpentVal.toFixed(0)}</p>
+                      </div>
+                    );
+                  }
+                )}
+              </div>
+            </div>
+
+            {/* Transactions List Card */}
+            <div className="card">
+              <div className="tx-header">
+                <h3 className="chart-title">📊 {t("transactions")}</h3>
+                <div className="tx-tabs">
+                  {[
+                    { id: "all", label: "All" },
+                    { id: "daily", label: t("daily") || "Daily" },
+                    { id: "weekly", label: t("weekly") || "Weekly" },
+                    { id: "monthly", label: t("monthly") || "Monthly" },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setTabMode(tab.id)}
+                      className={`btn-tab ${tabMode === tab.id ? "active" : "inactive"}`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Summary Row */}
+              <div className="tx-summary">
+                <div>
+                  <p className="tx-summary-label">{t("expense")}</p>
+                  <p className="tx-summary-value expense">
+                    €
+                    {filteredTransactions
+                      .filter((t) => t.type === "EXPENSE")
+                      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
+                      .toFixed(2)}
+                  </p>
+                </div>
+                <div>
+                  <p className="tx-summary-label">{t("income")}</p>
+                  <p className="tx-summary-value income">
+                    €
+                    {filteredTransactions
+                      .filter((t) => t.type === "INCOME")
+                      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
+                      .toFixed(2)}
+                  </p>
+                </div>
+                <div>
+                  <p className="tx-summary-label">{t("net")}</p>
+                  <p
+                    className={`tx-summary-value ${
+                      filteredTransactions
+                        .filter((t) => t.type === "INCOME")
+                        .reduce((s, t) => s + parseFloat(t.amount || 0), 0) >=
+                      filteredTransactions
+                        .filter((t) => t.type === "EXPENSE")
+                        .reduce((s, t) => s + parseFloat(t.amount || 0), 0)
+                        ? "net-neg"
+                        : "net-pos"
+                    }`}
+                  >
+                    €
+                    {(
+                      filteredTransactions
+                        .filter((t) => t.type === "INCOME")
+                        .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0) -
+                      filteredTransactions
+                        .filter((t) => t.type === "EXPENSE")
+                        .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
+                    ).toFixed(2)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Transaction List with inline editing and delete */}
+              <div className="tx-list">
+                {filteredTransactions.length === 0 ? (
+                  <p className="tx-empty">{t("noTransactions")}</p>
+                ) : (
+                  filteredTransactions.map((tx) => (
+                    <div
+                      key={tx.id}
+                      className={`tx-row ${tx.type === "EXPENSE" ? "expense" : "income"}`}
+                    >
+                      {editingTx?.id === tx.id ? (
+                        <div
+                          style={{
+                            display: "flex",
+                            gap: 8,
+                            alignItems: "center",
+                            flexWrap: "wrap",
+                            width: "100%",
+                          }}
+                        >
+                          <input
+                            type="text"
+                            value={editingTx.name}
+                            onChange={(e) =>
+                              setEditingTx({ ...editingTx, name: e.target.value })
+                            }
+                            style={{
+                              flex: 1,
+                              padding: "6px 10px",
+                              background: "rgba(0,0,0,0.3)",
+                              border: "1.5px solid #f97316",
+                              borderRadius: 8,
+                              fontSize: 13,
+                            }}
+                          />
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={editingTx.amount}
+                            onChange={(e) =>
+                              setEditingTx({ ...editingTx, amount: e.target.value })
+                            }
+                            style={{
+                              width: 90,
+                              padding: "6px 10px",
+                              background: "rgba(0,0,0,0.3)",
+                              border: "1.5px solid #f97316",
+                              borderRadius: 8,
+                              fontSize: 13,
+                            }}
+                          />
+                          <select
+                            value={editingTx.type}
+                            onChange={(e) =>
+                              setEditingTx({ ...editingTx, type: e.target.value })
+                            }
+                            style={{
+                              padding: "6px 10px",
+                              background: "rgba(0,0,0,0.3)",
+                              border: "1.5px solid #f97316",
+                              borderRadius: 8,
+                              fontSize: 13,
+                            }}
+                          >
+                            <option value="EXPENSE">💸 {t("expense")}</option>
+                            <option value="INCOME">💵 {t("incomeType")}</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={handleEditTransaction}
+                            className="primary-btn"
+                            style={{
+                              width: "auto",
+                              margin: 0,
+                              padding: "6px 14px",
+                              fontSize: 12,
+                            }}
+                          >
+                            ✓ {t("save")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTx(null)}
+                            className="secondary-btn"
+                            style={{
+                              width: "auto",
+                              padding: "6px 12px",
+                              fontSize: 12,
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div>
+                            <p className="tx-name">
+                              {tx.type === "EXPENSE" ? "💸" : "💵"} {tx.name}
+                            </p>
+                            <p className="tx-date">
+                              {new Date(tx.dateTime).toLocaleDateString(locale, {
+                                month: "short",
+                                day: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}{" "}
+                              · {tx.category || "General"}
+                              {tx.description ? ` · ${tx.description}` : ""}
+                            </p>
+                          </div>
+                          <div className="tx-right">
+                            <p
+                              className={`tx-amount ${
+                                tx.type === "EXPENSE" ? "expense" : "income"
+                              }`}
+                            >
+                              {tx.type === "EXPENSE" ? "-" : "+"}€
+                              {parseFloat(tx.amount).toFixed(2)}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingTx({
+                                  id: tx.id,
+                                  name: tx.name,
+                                  amount: tx.amount,
+                                  type: tx.type,
+                                  category: tx.category,
+                                  description: tx.description,
+                                })
+                              }
+                              className="secondary-btn"
+                              style={{ padding: "4px 8px", fontSize: 11 }}
+                              title={t("edit")}
+                            >
+                              ✏️
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTransaction(tx.id)}
+                              className="btn-delete"
+                            >
+                              🗑
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* ── VIEW 2: ANALYTICS & CATEGORIES ──────────────────────── */}
+        {currentView === "analytics" && (
+          <AnalyticsCharts transactions={transactions} budgetAmount={budgetAmount} />
+        )}
+
+        {/* ── VIEW 3: SPENDING CALENDAR ───────────────────────────── */}
+        {currentView === "calendar" && (
+          <SpendingCalendar transactions={transactions} dailyLimit={dailyLimitAmount} />
+        )}
+
+        {/* ── VIEW 4: SAVINGS GOALS ───────────────────────────────── */}
+        {currentView === "goals" && (
+          <SavingsGoals
+            userId={userId}
+            goals={goals}
+            onUpdateGoals={handleUpdateGoals}
+          />
+        )}
+
+        {/* ── VIEW 5: BUDGET COACH ────────────────────────────────── */}
+        {currentView === "coach" && (
+          <BudgetCoach
+            transactions={transactions}
+            budgetAmount={budgetAmount}
+            dailyLimit={dailyLimitAmount}
+            username={displayName}
+          />
+        )}
 
         {/* Footer */}
         <footer className="main-footer">
-          STEVE BUDGET APPS · {new Date().getFullYear()}
+          STEVE BUDGET APPS · {new Date().getFullYear()} · PWA Ready 📱
         </footer>
       </main>
     </div>
   );
 }
-
