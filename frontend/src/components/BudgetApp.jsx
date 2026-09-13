@@ -33,6 +33,7 @@ import BudgetCoach from "./BudgetCoach";
 import ReceiptScannerModal from "./ReceiptScannerModal";
 import NotificationCenter from "./NotificationCenter";
 import AnalyticsCharts from "./AnalyticsCharts";
+import MonthlyComparison from "./MonthlyComparison";
 import ExportReportModal from "./ExportReportModal";
 import AnimatedNumber from "./AnimatedNumber";
 
@@ -468,6 +469,29 @@ export default function BudgetApp({ userId, username, onLogout }) {
     setSettingsBudget("");
     setSettingsDaily("");
     setShowSettings(false);
+  };
+
+  const handleApplyRecommendedBudget = async (newBudget, newDaily) => {
+    if (!newBudget || newBudget <= 0) return;
+    setLocalBudget(newBudget);
+    if (newDaily && newDaily > 0) {
+      setLocalDailyLimit(newDaily);
+      localStorage.setItem(`budgetUser_daily_${userId}`, String(newDaily));
+    }
+    localStorage.setItem(`budgetUser_budget_${userId}`, String(newBudget));
+    try {
+      await createOrUpdateBudget({
+        userId: parseInt(userId),
+        user: { id: parseInt(userId) },
+        name: displayName,
+        totalBudget: newBudget,
+        dailyLimit: newDaily || Math.round(newBudget / 30),
+        monthlyLimit: newBudget,
+      });
+      loadBudget();
+    } catch (err) {
+      console.error("Error applying recommended budget:", err);
+    }
   };
 
   // Recent filters for sidebar & transactions list
@@ -987,6 +1011,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
             { id: "dashboard", icon: "📊", label: t("dashboard") || "Dashboard" },
             { id: "expenses", icon: "💸", label: t("expensesTab") || "Expenses" },
             { id: "income", icon: "💵", label: t("incomeTab") || "Income" },
+            { id: "monthly", icon: "📉", label: t("compareMonths") || "Compare Months" },
             { id: "analytics", icon: "📈", label: t("analytics") || "Analytics" },
             { id: "calendar", icon: "📅", label: t("calendar") || "Calendar" },
             { id: "goals", icon: "🎯", label: t("savingsGoals") || "Savings Goals" },
@@ -1345,10 +1370,25 @@ export default function BudgetApp({ userId, username, onLogout }) {
             {/* Monthly Budget Bar Chart Card */}
             <div className="card">
               <div className="chart-header">
-                <h3 className="chart-title">{t("monthlyBudgetTitle")}</h3>
-                <p className="chart-subtitle">
-                  {t("thisMonth")}: <AnimatedNumber value={monthlySpent} prefix="€" decimals={2} />
-                </p>
+                <div>
+                  <h3 className="chart-title">{t("monthlyBudgetTitle")}</h3>
+                  <p className="chart-subtitle">
+                    {t("thisMonth")}: <AnimatedNumber value={monthlySpent} prefix="€" decimals={2} />
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="header-action-pill"
+                  style={{
+                    background: "rgba(139, 92, 246, 0.2)",
+                    borderColor: "rgba(139, 92, 246, 0.5)",
+                    color: "#c4b5fd",
+                  }}
+                  onClick={() => setCurrentView("monthly")}
+                  title={t("compareMonths") || "Compare all months"}
+                >
+                  📉 {t("compareMonths") || "Compare All Months"} →
+                </button>
               </div>
 
               <p className="monthly-caption">
@@ -2027,6 +2067,17 @@ export default function BudgetApp({ userId, username, onLogout }) {
               </div>
             )}
           </div>
+        )}
+
+        {/* ── VIEW: MONTHLY COMPARISON & BUDGET MAINTENANCE ───────── */}
+        {currentView === "monthly" && (
+          <MonthlyComparison
+            transactions={txList}
+            budgetAmount={budgetAmount}
+            dailyLimit={dailyLimitAmount}
+            onExit={() => setCurrentView("dashboard")}
+            onApplyBudget={handleApplyRecommendedBudget}
+          />
         )}
 
         {/* ── VIEW: ANALYTICS & CATEGORIES ─────────────────────────── */}
