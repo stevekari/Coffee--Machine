@@ -109,7 +109,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
     name: "",
     amount: "",
     type: "EXPENSE",
-    dateTime: new Date().toISOString().slice(0, 16),
+    date: new Date().toISOString().slice(0, 10),
     category: "General",
     reason: "",
   });
@@ -258,6 +258,10 @@ export default function BudgetApp({ userId, username, onLogout }) {
     year: "numeric",
   });
 
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const yDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const yesterdayStr = `${yDate.getFullYear()}-${String(yDate.getMonth() + 1).padStart(2, "0")}-${String(yDate.getDate()).padStart(2, "0")}`;
+
   // Gamification & AI Coach metrics
   const streakInfo = calculateStreak(txList);
   const badges = evaluateBadges({
@@ -323,12 +327,15 @@ export default function BudgetApp({ userId, username, onLogout }) {
     }
 
     try {
+      const nowTime = new Date().toTimeString().slice(0, 8);
+      const fullDateTime = formData.date ? `${formData.date}T${nowTime}` : new Date().toISOString().slice(0, 19);
+
       await createTransaction({
         userId: parseInt(userId),
         name: formData.name,
         amount: parseFloat(formData.amount),
         type: formData.type,
-        dateTime: formData.dateTime,
+        dateTime: fullDateTime,
         category: formData.category || "General",
         description: formData.reason,
       });
@@ -337,7 +344,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
         name: "",
         amount: "",
         type: "EXPENSE",
-        dateTime: new Date().toISOString().slice(0, 16),
+        date: new Date().toISOString().slice(0, 10),
         category: "General",
         reason: "",
       });
@@ -1228,19 +1235,39 @@ export default function BudgetApp({ userId, username, onLogout }) {
 
                 <div className="form-grid-2" style={{ marginTop: 12 }}>
                   <select
-                    className="form-input"
+                    className="form-input form-select"
                     value={formData.type}
                     onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                   >
                     <option value="EXPENSE">💸 {t("expense")}</option>
                     <option value="INCOME">💵 {t("incomeType")}</option>
                   </select>
-                  <input
-                    className="form-input"
-                    type="datetime-local"
-                    value={formData.dateTime}
-                    onChange={(e) => setFormData({ ...formData, dateTime: e.target.value })}
-                  />
+                  <div className="date-input-field-wrap">
+                    <input
+                      className="form-input form-input--date"
+                      type="date"
+                      value={formData.date}
+                      onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                    />
+                    <div className="date-quick-chips">
+                      <button
+                        type="button"
+                        className={`date-chip ${formData.date === todayStr ? "active" : ""}`}
+                        onClick={() => setFormData({ ...formData, date: todayStr })}
+                        title="Select Today"
+                      >
+                        📅 {t("today") || "Today"}
+                      </button>
+                      <button
+                        type="button"
+                        className={`date-chip ${formData.date === yesterdayStr ? "active" : ""}`}
+                        onClick={() => setFormData({ ...formData, date: yesterdayStr })}
+                        title="Select Yesterday"
+                      >
+                        ◀ {t("yesterday") || "Yesterday"}
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="form-grid-2" style={{ marginTop: 10 }}>
