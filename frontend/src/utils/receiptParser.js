@@ -7,13 +7,17 @@ import { autoCategorize } from "./autoCategorizer";
 const COMMON_MERCHANTS = [
   { name: "Starbucks Coffee", category: "Food & Dining", defaultAmount: 5.75 },
   { name: "Supermarket Groceries", category: "Food & Dining", defaultAmount: 48.20 },
+  { name: "Shell Fuel Station", category: "Vehicle", defaultAmount: 55.00 },
+  { name: "AutoZone Car Parts", category: "Vehicle", defaultAmount: 42.50 },
   { name: "Uber Ride", category: "Transportation", defaultAmount: 14.50 },
-  { name: "Shell Fuel Station", category: "Transportation", defaultAmount: 55.00 },
-  { name: "Amazon Marketplace", category: "Shopping & Tech", defaultAmount: 32.99 },
-  { name: "Apple Store", category: "Shopping & Tech", defaultAmount: 89.00 },
+  { name: "Trainline Transit Ticket", category: "Transportation", defaultAmount: 26.00 },
+  { name: "Amazon Shopping", category: "Shopping", defaultAmount: 34.99 },
+  { name: "Zara Fashion", category: "Shopping", defaultAmount: 69.50 },
+  { name: "Coinbase Bitcoin Investment", category: "Investment", defaultAmount: 100.00 },
+  { name: "Electricity & Water Bill", category: "On Plan Expenses", defaultAmount: 85.00 },
   { name: "Pharmacy & Wellness", category: "Health & Medical", defaultAmount: 18.40 },
-  { name: "Cinema & Popcorn", category: "Entertainment & Subs", defaultAmount: 22.50 },
-  { name: "Cozy Restaurant & Bar", category: "Food & Dining", defaultAmount: 64.00 },
+  { name: "Cinema & Popcorn", category: "Entertainment", defaultAmount: 22.50 },
+  { name: "Urgent Plumber Repair", category: "Unplanned Expenses", defaultAmount: 95.00 },
 ];
 
 /**
@@ -50,7 +54,7 @@ export async function parseReceiptImage(file) {
     merchant: matchedMerchant.name,
     amount: finalAmount,
     date: new Date().toISOString().slice(0, 16),
-    category: autoCat?.category || matchedMerchant.category,
+    category: autoCat || matchedMerchant.category,
     confidence: 0.94,
     items: [
       { name: `${matchedMerchant.name} item 1`, price: (finalAmount * 0.65).toFixed(2) },
@@ -58,4 +62,3 @@ export async function parseReceiptImage(file) {
     ],
   };
 }
-

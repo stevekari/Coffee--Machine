@@ -11,7 +11,11 @@ import {
 } from "../dataApi";
 
 // Utils
-import { autoCategorize } from "../utils/autoCategorizer";
+import {
+  autoCategorizeMeta,
+  getCategoryMeta,
+  STANDARD_CATEGORIES,
+} from "../utils/autoCategorizer";
 import { calculateStreak, evaluateBadges } from "../utils/gamification";
 import { getDailyAllowance } from "../utils/aiCoach";
 import {
@@ -30,6 +34,7 @@ import ReceiptScannerModal from "./ReceiptScannerModal";
 import NotificationCenter from "./NotificationCenter";
 import AnalyticsCharts from "./AnalyticsCharts";
 import ExportReportModal from "./ExportReportModal";
+import AnimatedNumber from "./AnimatedNumber";
 
 // Safe number formatter helper
 const fmt = (num, decimals = 2) => {
@@ -281,17 +286,31 @@ export default function BudgetApp({ userId, username, onLogout }) {
   // ── HANDLERS ──────────────────────────────────────────────────────────────
   const handleNameInputChange = (e) => {
     const val = e.target.value;
-    const suggested = autoCategorize(val);
-    setDetectedCategory(suggested);
+    const meta = autoCategorizeMeta(val + " " + (formData.reason || ""));
+    setDetectedCategory(meta);
 
     setFormData((prev) => ({
       ...prev,
       name: val,
-      category:
-        suggested && (!prev.category || prev.category === "General")
-          ? suggested
-          : prev.category,
+      category: meta ? meta.category : prev.category,
+      type: meta && meta.isIncome ? "INCOME" : prev.type,
     }));
+  };
+
+  const handleReasonInputChange = (e) => {
+    const val = e.target.value;
+    const meta = autoCategorizeMeta((formData.name || "") + " " + val);
+    if (meta) {
+      setDetectedCategory(meta);
+      setFormData((prev) => ({
+        ...prev,
+        reason: val,
+        category: meta.category,
+        type: meta.isIncome ? "INCOME" : prev.type,
+      }));
+    } else {
+      setFormData((prev) => ({ ...prev, reason: val }));
+    }
   };
 
   const handleAddTransaction = async (e) => {
@@ -462,13 +481,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
         } else if (period === "weekly") {
           const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
           return txDate >= weekAgo;
-        } else if (period === "monthly") {
-          return (
-            txDate.getMonth() === today.getMonth() &&
-            txDate.getFullYear() === today.getFullYear()
-          );
-        }
-        return true;
+        } else        return true;
       })
       .sort((a, b) => new Date(b.dateTime || b.date || 0) - new Date(a.dateTime || a.date || 0));
   };
@@ -1019,30 +1032,36 @@ export default function BudgetApp({ userId, username, onLogout }) {
               <div className="gauge-stats" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
                 <div>
                   <p className="gauge-stat-label">{t("total")}</p>
-                  <p className="gauge-stat-value total">€{fmt(budgetAmount)}</p>
+                  <p className="gauge-stat-value total">
+                    <AnimatedNumber value={budgetAmount} prefix="€" decimals={2} />
+                  </p>
                 </div>
                 <div>
                   <p className="gauge-stat-label">{t("spent")}</p>
-                  <p className="gauge-stat-value spent">€{fmt(totalSpent)}</p>
+                  <p className="gauge-stat-value spent">
+                    <AnimatedNumber value={totalSpent} prefix="€" decimals={2} />
+                  </p>
                 </div>
                 <div>
                   <p className="gauge-stat-label">{t("income")}</p>
-                  <p className="gauge-stat-value safe">€{fmt(totalIncome)}</p>
+                  <p className="gauge-stat-value safe">
+                    <AnimatedNumber value={totalIncome} prefix="€" decimals={2} />
+                  </p>
                 </div>
                 <div>
                   <p className="gauge-stat-label">{t("remaining")}</p>
                   <p className={`gauge-stat-value ${remaining >= 0 ? "safe" : "danger"}`}>
-                    €{fmt(Math.max(0, remaining))}
+                    <AnimatedNumber value={Math.max(0, remaining)} prefix="€" decimals={2} />
                   </p>
                 </div>
               </div>
 
               <h2 className="gauge-total-label bs-total-budget-title">
-                {t("totalBudget")}: €{fmt(budgetAmount)}
+                {t("totalBudget")}: <AnimatedNumber value={budgetAmount} prefix="€" decimals={2} />
               </h2>
             </div>
 
-            {/* Transaction Form Card with Auto-Categorization */}
+            {/* Transaction Form Card with Real-Time Auto-Categorization */}
             <div className="card">
               <div
                 style={{
@@ -1084,8 +1103,21 @@ export default function BudgetApp({ userId, username, onLogout }) {
                       onChange={handleNameInputChange}
                     />
                     {detectedCategory && (
-                      <div className="autocat-pill">
-                        ✨ Auto-categorized as: <strong>{detectedCategory}</strong>
+                      <div
+                        className="autocat-live-pill"
+                        style={{
+                          borderColor: detectedCategory.color,
+                          backgroundColor: `${detectedCategory.color}18`,
+                        }}
+                      >
+                        <span className="autocat-pill-icon">{detectedCategory.icon || "✨"}</span>
+                        <span className="autocat-pill-text">
+                          {t("detectedCategory") || "Detected"}:{" "}
+                          <strong style={{ color: detectedCategory.color }}>
+                            {detectedCategory.category || detectedCategory.name}
+                          </strong>
+                        </span>
+                        <span className="autocat-applied-tag">✓ Applied</span>
                       </div>
                     )}
                   </div>
@@ -1100,7 +1132,54 @@ export default function BudgetApp({ userId, username, onLogout }) {
                   />
                 </div>
 
-                <div className="form-grid-2" style={{ marginTop: 10 }}>
+                {/* Category Quick-Select Chips */}
+                <div className="category-quick-select-wrap">
+                  <div className="category-chips-header">
+                    <span className="category-chips-label">🏷️ {t("selectCategory") || "Quick Categories"}:</span>
+                    <span
+                      className="category-active-label"
+                      style={{ color: getCategoryMeta(formData.category).color }}
+                    >
+                      {getCategoryMeta(formData.category).icon} {formData.category}
+                    </span>
+                  </div>
+                  <div className="category-chips-grid">
+                    {STANDARD_CATEGORIES.map((cat) => {
+                      const isSelected =
+                        (formData.category || "").toLowerCase() === cat.name.toLowerCase();
+                      return (
+                        <button
+                          key={cat.name}
+                          type="button"
+                          className={`category-chip-btn ${isSelected ? "selected" : ""}`}
+                          style={
+                            isSelected
+                              ? {
+                                  borderColor: cat.color,
+                                  backgroundColor: `${cat.color}25`,
+                                  color: cat.color,
+                                  boxShadow: `0 0 10px ${cat.color}40`,
+                                }
+                              : {}
+                          }
+                          onClick={() => {
+                            setFormData((prev) => ({
+                              ...prev,
+                              category: cat.name,
+                              type: cat.name === "Salary & Income" ? "INCOME" : prev.type,
+                            }));
+                            setDetectedCategory(cat);
+                          }}
+                        >
+                          <span className="cat-chip-icon">{cat.icon}</span>
+                          <span className="cat-chip-name">{cat.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="form-grid-2" style={{ marginTop: 12 }}>
                   <select
                     className="form-input"
                     value={formData.type}
@@ -1118,19 +1197,31 @@ export default function BudgetApp({ userId, username, onLogout }) {
                 </div>
 
                 <div className="form-grid-2" style={{ marginTop: 10 }}>
-                  <input
+                  <select
                     className="form-input"
-                    type="text"
-                    placeholder={t("categoryPlaceholder")}
                     value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  />
+                    onChange={(e) => {
+                      const catName = e.target.value;
+                      setFormData({
+                        ...formData,
+                        category: catName,
+                        type: catName === "Salary & Income" ? "INCOME" : formData.type,
+                      });
+                      setDetectedCategory(getCategoryMeta(catName));
+                    }}
+                  >
+                    {STANDARD_CATEGORIES.map((c) => (
+                      <option key={c.name} value={c.name}>
+                        {c.icon} {c.name}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     className="form-input"
                     type="text"
                     placeholder={t("reasonPlaceholder")}
                     value={formData.reason}
-                    onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                    onChange={handleReasonInputChange}
                   />
                 </div>
 
@@ -1140,19 +1231,30 @@ export default function BudgetApp({ userId, username, onLogout }) {
               </form>
             </div>
 
-            {/* Daily Budget Bar Chart Card */}
-            <div className="card">
-              <div className="chart-header">
-                <h3 className="chart-title">{t("dailyBudget")}</h3>
-                <p className="chart-subtitle">
-                  {t("today")}: €{fmt(dailySpent)} / {t("limit")} €{fmt(dailyLimitAmount)}
-                </p>
+            {/* Daily Budget Bar Chart Card (Last 7 Days) */}
+            <div className="card daily-chart-card">
+              <div className="chart-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8 }}>
+                <div>
+                  <h3 className="chart-title">📅 {t("dailyBarChartTitle") || t("dailyBudget")}</h3>
+                  <p className="chart-subtitle">
+                    {t("today")}: €<AnimatedNumber value={dailySpent} prefix="" decimals={2} /> / {t("limit")} €{fmt(dailyLimitAmount)}
+                  </p>
+                </div>
+                <div className="chart-legend-row">
+                  <span className="legend-item"><span className="legend-dot safe"></span><span className="legend-txt">Safe</span></span>
+                  <span className="legend-item"><span className="legend-dot warn"></span><span className="legend-txt">Near Limit</span></span>
+                  <span className="legend-item"><span className="legend-dot danger"></span><span className="legend-txt">Over</span></span>
+                </div>
               </div>
 
+              {/* 7-Day Vertical Bar Chart */}
               <div className="bars-grid-7">
-                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, i) => {
+                {Array.from({ length: 7 }).map((_, i) => {
+                  // Rolling 7 days: 6 days ago ... today (i=6 is today)
                   const dayDate = new Date();
-                  dayDate.setDate(dayDate.getDate() - (dayDate.getDay() - i));
+                  dayDate.setDate(dayDate.getDate() - (6 - i));
+                  const isToday = i === 6;
+
                   const daySpentVal = txList
                     .filter((t) => {
                       if (!t) return false;
@@ -1161,30 +1263,60 @@ export default function BudgetApp({ userId, username, onLogout }) {
                     })
                     .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
 
-                  const isToday = new Date().toDateString() === dayDate.toDateString();
-                  const isOverLimit = daySpentVal > dailyLimitAmount;
-                  const fillPct = Math.min(
-                    dailyLimitAmount > 0 ? (daySpentVal / dailyLimitAmount) * 100 : 0,
-                    100
-                  );
+                  const isOverLimit = daySpentVal > dailyLimitAmount && dailyLimitAmount > 0;
+                  const isNearLimit = !isOverLimit && dailyLimitAmount > 0 && daySpentVal >= dailyLimitAmount * 0.75;
+
+                  // Fill percentage scaled to daily limit, capped at 100%
+                  const fillPct =
+                    dailyLimitAmount > 0
+                      ? Math.min(Math.max((daySpentVal / dailyLimitAmount) * 100, daySpentVal > 0 ? 6 : 0), 100)
+                      : 0;
+
+                  const weekdayStr = dayDate.toLocaleDateString(locale, { weekday: "short" });
+                  const dateShortStr = dayDate.toLocaleDateString(locale, { day: "numeric", month: "short" });
+                  const barStatusClass = isOverLimit ? "over" : isNearLimit ? "warn" : isToday ? "today" : "normal";
 
                   return (
-                    <div key={day} className="bar-col">
-                      <p className={`bar-day-label ${isToday ? "today" : ""}`}>{day}</p>
-                      <div className="bar-track">
+                    <div
+                      key={dayDate.toISOString().slice(0, 10)}
+                      className={`bar-col ${isToday ? "bar-col--today" : ""}`}
+                    >
+                      {/* Top floating amount */}
+                      <div className="bar-top-val">
+                        {daySpentVal > 0 ? `€${daySpentVal >= 100 ? Math.round(daySpentVal) : fmt(daySpentVal, 1)}` : "€0"}
+                      </div>
+
+                      {/* Bar Track & Fill */}
+                      <div
+                        className="bar-track"
+                        title={`${dateShortStr}: €${fmt(daySpentVal)} (${dailyLimitAmount > 0 ? Math.round((daySpentVal / dailyLimitAmount) * 100) : 0}% of limit)`}
+                      >
                         <div
-                          className={`bar-fill ${isOverLimit ? "over" : isToday ? "today" : "normal"}`}
+                          className={`bar-fill ${barStatusClass}`}
                           style={{ height: `${fillPct}%` }}
                         />
                       </div>
-                      <p className="bar-amount">€{fmt(daySpentVal)}</p>
+
+                      {/* Day Label & Date */}
+                      <div className="bar-label-group">
+                        <p className={`bar-day-label ${isToday ? "today" : ""}`}>{weekdayStr}</p>
+                        <span className="bar-date-sub">{dateShortStr}</span>
+                        {isToday && <span className="today-badge-chip">TODAY</span>}
+                      </div>
                     </div>
                   );
                 })}
               </div>
 
-              <div className="chart-caption">
-                ── {t("dailyLimit")} €{fmt(dailyLimitAmount)}
+              <div className="chart-caption" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                <span>── {t("dailyLimit")} €{fmt(dailyLimitAmount)} / day</span>
+                <span>
+                  {t("safeAllowance") || "Allowance"}:{" "}
+                  <strong style={{ color: "#22c55e" }}>
+                    €{fmt(Math.max(0, dailyLimitAmount - dailySpent))}
+                  </strong>{" "}
+                  left today
+                </span>
               </div>
             </div>
 
@@ -1193,12 +1325,12 @@ export default function BudgetApp({ userId, username, onLogout }) {
               <div className="chart-header">
                 <h3 className="chart-title">{t("monthlyBudgetTitle")}</h3>
                 <p className="chart-subtitle">
-                  {t("thisMonth")}: €{fmt(monthlySpent)}
+                  {t("thisMonth")}: <AnimatedNumber value={monthlySpent} prefix="€" decimals={2} />
                 </p>
               </div>
 
               <p className="monthly-caption">
-                {t("budgetCap")} — €{fmt(monthlyLimitAmount)}/{t("perMonth")}
+                {t("budgetCap")} — <AnimatedNumber value={monthlyLimitAmount} prefix="€" decimals={2} />/{t("perMonth")}
               </p>
 
               <div className="bars-grid-12">
@@ -1220,9 +1352,10 @@ export default function BudgetApp({ userId, username, onLogout }) {
                       })
                       .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
 
-                    const isOverLimit = monthSpentVal > monthlyLimitAmount;
+                    const isOverLimit = monthSpentVal > monthlyLimitAmount && monthlyLimitAmount > 0;
+                    const isNearLimit = !isOverLimit && monthlyLimitAmount > 0 && monthSpentVal >= monthlyLimitAmount * 0.75;
                     const fillPct = Math.min(
-                      monthlyLimitAmount > 0 ? (monthSpentVal / monthlyLimitAmount) * 100 : 0,
+                      monthlyLimitAmount > 0 ? Math.max((monthSpentVal / monthlyLimitAmount) * 100, monthSpentVal > 0 ? 5 : 0) : 0,
                       100
                     );
 
@@ -1232,7 +1365,7 @@ export default function BudgetApp({ userId, username, onLogout }) {
                         <div className="bar-track short">
                           <div
                             className={`bar-fill short ${
-                              isOverLimit ? "over" : isCurrentMonth ? "today" : "normal"
+                              isOverLimit ? "over" : isNearLimit ? "warn" : isCurrentMonth ? "today" : "normal"
                             }`}
                             style={{ height: `${fillPct}%` }}
                           />
@@ -1273,23 +1406,25 @@ export default function BudgetApp({ userId, username, onLogout }) {
                 <div>
                   <p className="tx-summary-label">{t("expense")}</p>
                   <p className="tx-summary-value expense">
-                    €
-                    {fmt(
-                      filteredTransactions
+                    <AnimatedNumber
+                      value={filteredTransactions
                         .filter((t) => t && t.type === "EXPENSE")
-                        .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0)
-                    )}
+                        .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0)}
+                      prefix="€"
+                      decimals={2}
+                    />
                   </p>
                 </div>
                 <div>
                   <p className="tx-summary-label">{t("income")}</p>
                   <p className="tx-summary-value income">
-                    €
-                    {fmt(
-                      filteredTransactions
+                    <AnimatedNumber
+                      value={filteredTransactions
                         .filter((t) => t && t.type === "INCOME")
-                        .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0)
-                    )}
+                        .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0)}
+                      prefix="€"
+                      decimals={2}
+                    />
                   </p>
                 </div>
                 <div>
@@ -1306,15 +1441,18 @@ export default function BudgetApp({ userId, username, onLogout }) {
                         : "net-pos"
                     }`}
                   >
-                    €
-                    {fmt(
-                      filteredTransactions
-                        .filter((t) => t && t.type === "INCOME")
-                        .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0) -
-                      filteredTransactions
-                        .filter((t) => t && t.type === "EXPENSE")
-                        .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0)
-                    )}
+                    <AnimatedNumber
+                      value={
+                        filteredTransactions
+                          .filter((t) => t && t.type === "INCOME")
+                          .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0) -
+                        filteredTransactions
+                          .filter((t) => t && t.type === "EXPENSE")
+                          .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0)
+                      }
+                      prefix="€"
+                      decimals={2}
+                    />
                   </p>
                 </div>
               </div>
@@ -1416,17 +1554,26 @@ export default function BudgetApp({ userId, username, onLogout }) {
                       ) : (
                         <>
                           <div>
-                            <p className="tx-name">
-                              {tx.type === "EXPENSE" ? "💸" : "💵"} {tx.name}
-                            </p>
+                            <div className="tx-name" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                              <span>{tx.type === "EXPENSE" ? "💸" : "💵"} {tx.name}</span>
+                              <span
+                                className="tx-cat-chip"
+                                style={{
+                                  backgroundColor: `${getCategoryMeta(tx.category).color}22`,
+                                  color: getCategoryMeta(tx.category).color,
+                                  borderColor: `${getCategoryMeta(tx.category).color}44`,
+                                }}
+                              >
+                                {getCategoryMeta(tx.category).icon} {tx.category || "General"}
+                              </span>
+                            </div>
                             <p className="tx-date">
                               {new Date(tx.dateTime || tx.date || now).toLocaleDateString(locale, {
                                 month: "short",
                                 day: "numeric",
                                 hour: "2-digit",
                                 minute: "2-digit",
-                              })}{" "}
-                              · {tx.category || "General"}
+                              })}
                               {tx.description ? ` · ${tx.description}` : ""}
                             </p>
                           </div>

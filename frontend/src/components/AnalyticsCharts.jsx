@@ -1,5 +1,6 @@
 import { useLanguage } from "../LanguageContext";
 import { getCategoryMeta } from "../utils/autoCategorizer";
+import AnimatedNumber from "./AnimatedNumber";
 
 export default function AnalyticsCharts({
   transactions = [],
@@ -53,7 +54,12 @@ export default function AnalyticsCharts({
           </p>
         </div>
         <span style={{ fontSize: 13, fontWeight: 900, color: "#f97316" }}>
-          Total: €{totalSpent.toFixed(2)}{budgetAmount > 0 ? ` / €${budgetAmount.toFixed(2)}` : ""}
+          Total: <AnimatedNumber value={totalSpent} prefix="€" decimals={2} />
+          {budgetAmount > 0 ? (
+            <> / <AnimatedNumber value={budgetAmount} prefix="€" decimals={2} /></>
+          ) : (
+            ""
+          )}
         </span>
       </div>
 
@@ -90,7 +96,9 @@ export default function AnalyticsCharts({
                   </div>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <span className="cat-item-val" style={{ color: c.color }}>€{c.amount.toFixed(2)}</span>
+                  <span className="cat-item-val" style={{ color: c.color }}>
+                    <AnimatedNumber value={c.amount} prefix="€" decimals={2} />
+                  </span>
                 </div>
               </div>
             ))}

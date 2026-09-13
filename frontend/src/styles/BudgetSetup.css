@@ -322,31 +322,80 @@ input::placeholder {
 .bars-grid-7 {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 15px;
-  margin-bottom: 20px;
+  gap: 12px;
+  margin: 18px 0 16px;
+  align-items: end;
 }
 
 .bars-grid-12 {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
-  gap: 10px;
+  gap: 8px;
+  align-items: end;
 }
 
 .bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
+  position: relative;
+  transition: transform 0.2s ease;
+}
+
+.bar-col--today {
+  transform: scale(1.03);
+}
+
+.bar-top-val {
+  font-size: 10px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+  transition: all 0.3s ease;
+}
+
+.bar-label-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 8px;
+  gap: 2px;
 }
 
 .bar-day-label {
   font-size: 11px;
-  font-weight: 700;
-  margin-bottom: 8px;
-  padding: 4px 8px;
-  border-radius: 6px;
+  font-weight: 800;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .bar-day-label.today {
   color: #f97316;
   background: rgba(249, 115, 22, 0.2);
+  font-weight: 900;
+}
+
+.bar-date-sub {
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.45);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.today-badge-chip {
+  font-size: 8px;
+  font-weight: 900;
+  color: #f97316;
+  background: rgba(249, 115, 22, 0.15);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  padding: 1px 4px;
+  border-radius: 4px;
+  margin-top: 2px;
+  letter-spacing: 0.5px;
 }
 
 .bar-month-label {
@@ -357,40 +406,56 @@ input::placeholder {
 
 .bar-month-label.current {
   color: #f97316;
+  font-weight: 900;
 }
 
 .bar-track {
-  height: 80px;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 8px;
+  width: 100%;
+  max-width: 44px;
+  height: 110px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 8px 8px 4px 4px;
   position: relative;
   overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 
 .bar-track.short {
-  height: 60px;
-  border-radius: 6px;
+  height: 65px;
+  border-radius: 6px 6px 3px 3px;
 }
 
 .bar-fill {
-  border-radius: 8px;
-  transition: height 0.3s ease;
+  width: 100%;
+  border-radius: 6px 6px 0 0;
+  transition: height 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease, box-shadow 0.3s ease;
 }
 
 .bar-fill.short {
-  border-radius: 6px;
-}
-
-.bar-fill.over {
-  background: #ef4444;
-}
-
-.bar-fill.today {
-  background: #f97316;
+  border-radius: 4px 4px 0 0;
 }
 
 .bar-fill.normal {
-  background: #22c55e;
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.35);
+}
+
+.bar-fill.warn {
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+}
+
+.bar-fill.over {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+}
+
+.bar-fill.today {
+  background: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.5);
 }
 
 .bar-amount {
@@ -418,6 +483,153 @@ input::placeholder {
   color: rgba(255, 255, 255, 0.6);
   margin: 0 0 20px;
   text-align: center;
+}
+
+/* ─── Legend & Category Chips & Live Badge ────────────────────────────── */
+.chart-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.legend-dot.safe { background: #22c55e; }
+.legend-dot.warn { background: #f59e0b; }
+.legend-dot.danger { background: #ef4444; }
+
+.legend-txt {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* Category Quick Select & Live Auto-Categorization */
+.autocat-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid #f97316;
+  font-size: 12px;
+  animation: autocatPulse 1.8s infinite ease-in-out;
+}
+
+@keyframes autocatPulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(249, 115, 22, 0); }
+  50% { box-shadow: 0 0 12px rgba(249, 115, 22, 0.35); }
+}
+
+.autocat-pill-icon {
+  font-size: 14px;
+}
+
+.autocat-pill-text {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.autocat-applied-tag {
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+
+.category-quick-select-wrap {
+  margin: 12px 0 6px;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.category-chips-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.category-chips-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.7);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.category-active-label {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.category-chips-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.category-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.category-chip-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  transform: translateY(-1px);
+}
+
+.category-chip-btn.selected {
+  font-weight: 800;
+  transform: scale(1.03);
+}
+
+.tx-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 12px;
+  border: 1px solid;
+}
+
+.animated-num {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.3s ease;
 }
 
 /* ─── Transactions ────────────────────────────────────── */
@@ -802,13 +1014,32 @@ input::placeholder {
     margin-bottom: 14px;
   }
 
+  .bars-grid-7 .bar-track {
+    height: 90px;
+    max-width: 38px;
+  }
+
+  .bar-top-val {
+    font-size: 8px;
+    margin-bottom: 3px;
+  }
+
   .bar-day-label {
     font-size: 9px;
-    padding: 3px 1px;
+    padding: 2px 2px;
+  }
+
+  .bar-date-sub {
+    font-size: 7.5px;
+  }
+
+  .today-badge-chip {
+    font-size: 7px;
+    padding: 0 2px;
   }
 
   .bar-amount {
-    font-size: 9px;
+    font-size: 8.5px;
   }
 
   .bars-grid-12 {

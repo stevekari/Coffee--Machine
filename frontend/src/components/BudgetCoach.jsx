@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLanguage } from "../LanguageContext";
 import { analyzeFinances } from "../utils/aiCoach";
+import AnimatedNumber from "./AnimatedNumber";
 
 export default function BudgetCoach({
   transactions = [],
@@ -50,17 +51,21 @@ export default function BudgetCoach({
       <div className="coach-stats-banner">
         <div className="coach-stat-col">
           <span className="coach-stat-lbl">{t("burnRate")}</span>
-          <span className="coach-stat-val">€{analytics.avgDailyBurn} <small>/day</small></span>
+          <span className="coach-stat-val">
+            <AnimatedNumber value={analytics.avgDailyBurn} prefix="€" decimals={2} /> <small>/day</small>
+          </span>
         </div>
         <div className="coach-stat-col">
           <span className="coach-stat-lbl">{t("projectedSpend")}</span>
           <span className={`coach-stat-val ${analytics.isLikelyToExceed ? "danger" : "safe"}`}>
-            €{analytics.projectedMonthEndSpend}
+            <AnimatedNumber value={analytics.projectedMonthEndSpend} prefix="€" decimals={2} />
           </span>
         </div>
         <div className="coach-stat-col">
           <span className="coach-stat-lbl">{t("dailySpendingPower")}</span>
-          <span className="coach-stat-val dynamic">€{analytics.dynamicDailyBudget} <small>/day</small></span>
+          <span className="coach-stat-val dynamic">
+            <AnimatedNumber value={analytics.dynamicDailyBudget} prefix="€" decimals={2} /> <small>/day</small>
+          </span>
         </div>
       </div>
 
