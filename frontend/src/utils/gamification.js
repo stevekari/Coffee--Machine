@@ -104,7 +104,7 @@ export function calculateStreak(transactions = []) {
   }
 
   let streak = 0;
-  let checkDate = sortedDays[0] === todayStr ? now : yesterday;
+  const checkDate = new Date(sortedDays[0] === todayStr ? now : yesterday);
 
   for (let i = 0; i < 365; i++) {
     const targetStr = `${checkDate.getFullYear()}-${String(checkDate.getMonth() + 1).padStart(2, "0")}-${String(checkDate.getDate()).padStart(2, "0")}`;

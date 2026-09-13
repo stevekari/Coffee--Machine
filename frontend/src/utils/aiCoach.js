@@ -3,11 +3,11 @@
  * Calculates spending burn rates, end-of-month forecasts, and actionable saving tips.
  */
 
-export function analyzeFinances({
-  transactions = [],
-  monthlyBudget = 1000,
-  dailyLimit = 35,
-}) {
+export function analyzeFinances(options = {}) {
+  const transactions = Array.isArray(options?.transactions) ? options.transactions : [];
+  const monthlyBudget = options?.monthlyBudget || 1000;
+  const dailyLimit = options?.dailyLimit || 35;
+
   const now = new Date();
   const currentMonth = now.getMonth();
   const currentYear = now.getFullYear();
@@ -17,16 +17,17 @@ export function analyzeFinances({
 
   // Filter this month's transactions
   const thisMonthTx = transactions.filter((t) => {
-    const d = new Date(t.dateTime || t.date);
+    if (!t) return false;
+    const d = new Date(t.dateTime || t.date || Date.now());
     return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
   });
 
   const totalSpent = thisMonthTx
-    .filter((t) => t.type === "EXPENSE")
+    .filter((t) => t && t.type === "EXPENSE")
     .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
 
   const totalIncome = thisMonthTx
-    .filter((t) => t.type === "INCOME")
+    .filter((t) => t && t.type === "INCOME")
     .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
 
   const remainingBudget = Math.max(0, monthlyBudget - totalSpent);
@@ -46,7 +47,7 @@ export function analyzeFinances({
   // Category breakdown
   const categoryMap = {};
   thisMonthTx
-    .filter((t) => t.type === "EXPENSE")
+    .filter((t) => t && t.type === "EXPENSE")
     .forEach((t) => {
       const cat = t.category || "General";
       categoryMap[cat] = (categoryMap[cat] || 0) + parseFloat(t.amount || 0);
@@ -122,20 +123,25 @@ export function analyzeFinances({
 }
 
 export function getDailyAllowance(monthlyBudget = 0, transactions = []) {
-  const analysis = analyzeFinances({ transactions, monthlyBudget });
+  const analysis = analyzeFinances({
+    transactions: Array.isArray(transactions) ? transactions : [],
+    monthlyBudget,
+  });
   return {
-    dailyAllowance: analysis.dynamicDailyBudget,
-    remainingBudget: analysis.remainingBudget,
-    daysRemaining: analysis.daysRemaining,
+    dailyAllowance: analysis.dynamicDailyBudget || 0,
+    remainingBudget: analysis.remainingBudget || 0,
+    daysRemaining: analysis.daysRemaining || 1,
   };
 }
 
 export function calculateBurnRate(transactions = [], monthlyBudget = 0) {
-  const analysis = analyzeFinances({ transactions, monthlyBudget });
+  const analysis = analyzeFinances({
+    transactions: Array.isArray(transactions) ? transactions : [],
+    monthlyBudget,
+  });
   return {
-    avgDailyBurn: analysis.avgDailyBurn,
-    projectedMonthEndSpend: analysis.projectedMonthEndSpend,
-    isLikelyToExceed: analysis.isLikelyToExceed,
+    avgDailyBurn: analysis.avgDailyBurn || 0,
+    projectedMonthEndSpend: analysis.projectedMonthEndSpend || 0,
+    isLikelyToExceed: analysis.isLikelyToExceed || false,
   };
 }
-

@@ -3,7 +3,7 @@
  * Maps keywords, merchant names, and descriptions to standard budget categories.
  */
 
-const CATEGORY_RULES = [
+export const CATEGORY_RULES = [
   {
     category: "Food & Dining",
     icon: "🍔",
@@ -33,7 +33,7 @@ const CATEGORY_RULES = [
     keywords: [
       "amazon", "ebay", "apple", "google", "microsoft", "electronics", "clothes",
       "clothing", "zara", "h&m", "nike", "adidas", "shoes", "mall", "store",
-      "hardware", "software", "gadget", "laptop", "phone", "hardware"
+      "hardware", "software", "gadget", "laptop", "phone"
     ]
   },
   {
@@ -81,6 +81,21 @@ export function autoCategorize(text) {
   for (const rule of CATEGORY_RULES) {
     for (const kw of rule.keywords) {
       if (clean.includes(kw)) {
+        return rule.category;
+      }
+    }
+  }
+
+  return null;
+}
+
+export function autoCategorizeMeta(text) {
+  if (!text || typeof text !== "string") return null;
+  const clean = text.toLowerCase().trim();
+
+  for (const rule of CATEGORY_RULES) {
+    for (const kw of rule.keywords) {
+      if (clean.includes(kw)) {
         return {
           category: rule.category,
           icon: rule.icon,
@@ -98,6 +113,3 @@ export function getCategoryMeta(categoryName) {
   const match = CATEGORY_RULES.find((r) => r.category.toLowerCase() === (categoryName || "").toLowerCase());
   return match || { category: categoryName || "General", icon: "🏷️", color: "#f97316" };
 }
-
-export { CATEGORY_RULES };
-

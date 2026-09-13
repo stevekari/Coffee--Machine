@@ -182,11 +182,13 @@ export default function BudgetApp({ userId, username, onLogout }) {
   }, [editingName]);
 
   // ── CALCULATIONS ──────────────────────────────────────────────────────────
-  const totalSpent = transactions
-    .filter((t) => t.type === "EXPENSE")
+  const txList = Array.isArray(transactions) ? transactions : [];
+
+  const totalSpent = txList
+    .filter((t) => t && t.type === "EXPENSE")
     .reduce((s, t) => s + parseFloat(t.amount || 0), 0);
-  const totalIncome = transactions
-    .filter((t) => t.type === "INCOME")
+  const totalIncome = txList
+    .filter((t) => t && t.type === "INCOME")
     .reduce((s, t) => s + parseFloat(t.amount || 0), 0);
 
   const budgetAmount = localBudget ?? (budget?.totalBudget ?? 0);
@@ -197,16 +199,17 @@ export default function BudgetApp({ userId, username, onLogout }) {
 
   const getDailySpending = () => {
     const today = new Date();
-    return transactions
-      .filter((t) => t.type === "EXPENSE" && new Date(t.dateTime).toDateString() === today.toDateString())
+    return txList
+      .filter((t) => t && t.type === "EXPENSE" && new Date(t.dateTime || t.date || Date.now()).toDateString() === today.toDateString())
       .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
   };
 
   const getMonthlySpending = () => {
     const today = new Date();
-    return transactions
+    return txList
       .filter((t) => {
-        const txDate = new Date(t.dateTime);
+        if (!t) return false;
+        const txDate = new Date(t.dateTime || t.date || Date.now());
         return (
           t.type === "EXPENSE" &&
           txDate.getMonth() === today.getMonth() &&
@@ -238,15 +241,15 @@ export default function BudgetApp({ userId, username, onLogout }) {
   });
 
   // Gamification & AI Coach metrics
-  const streakInfo = calculateStreak(transactions);
+  const streakInfo = calculateStreak(txList);
   const badges = evaluateBadges({
     userId,
-    transactions,
+    transactions: txList,
     budgetAmount,
     streakCount: streakInfo.currentStreak,
     goals,
   });
-  const allowance = getDailyAllowance(budgetAmount, transactions);
+  const allowance = getDailyAllowance(budgetAmount, txList);
 
   // Check budget alerts
   useEffect(() => {
